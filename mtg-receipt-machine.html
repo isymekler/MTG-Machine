@@ -1,0 +1,1042 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTG Receipt Machine</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;padding:12px;background:#f4f4f2;color:#222;max-width:1100px}
+h1{font-size:20px;margin:0 0 8px} h2{font-size:15px;margin:0 0 6px}
+section{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px;margin-bottom:10px}
+button,select{font:inherit;padding:6px 10px;margin:2px;border:1px solid #888;border-radius:6px;background:#fafafa}
+button:disabled{opacity:.4}
+textarea{width:100%;height:110px;font:12px monospace}
+input[type=text]{font:inherit;width:100%;padding:4px;margin-bottom:4px}
+.player-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.player-actions button{margin:0}
+small,.muted{color:#666}
+#log{font:11px monospace;max-height:120px;overflow:auto;white-space:pre-wrap;background:#111;color:#9f9;padding:6px;border-radius:6px}
+.activity-feed{max-height:220px;overflow:auto;padding-left:28px;margin:6px 0}
+.activity-feed li{padding:3px 0;border-bottom:1px solid #eee}
+#paper{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.slip{font:13px/1.25 "Courier New",monospace;background:#fffef8;border:1px solid #ccc;width:calc(32ch + 20px);padding:8px 10px;white-space:pre}
+.slip img{display:block;width:100%;height:auto}
+.art-pair{display:flex;gap:6px;align-items:flex-start}
+.art-pair figure{flex:1;min-width:0;margin:0}
+.art-pair figcaption{font:10px/1.2 system-ui,sans-serif;text-align:center;color:#666;margin-bottom:2px}
+#tutorDialog{width:min(520px,calc(100% - 24px));border:1px solid #aaa;border-radius:8px;padding:16px}
+#tutorDialog::backdrop{background:rgba(0,0,0,.4)}
+#tutorDialog label{display:block;margin:10px 0 4px}
+#tutorDialog input{font:inherit;padding:6px;width:100%}
+.tutor-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>MTG Receipt Machine <small>v0.1</small></h1>
+
+<div id="hostView">
+  <section>
+    <h2>Printer</h2>
+    <select id="tsel"></select>
+    <button id="connect">Connect</button>
+    <button id="test">Test print</button>
+    <span id="tstat" class="muted"></span>
+    <div>
+      Queue: <b id="qcount">0</b> job(s)
+      <button id="pause">Pause</button><button id="clearq">Clear queue</button>
+      <label><input type="checkbox" id="artmode"> art mode (include grayscale art)</label>
+    </div>
+    <div id="log"></div>
+  </section>
+
+  <section>
+    <h2>Game lobby</h2>
+    <p id="hostHelp" class="muted"></p>
+    <button id="hostCreate">Create lobby</button>
+    <div id="hostLobbyDetails" hidden>
+      <p>Game code: <b id="hostCode"></b></p>
+      <label for="joinLink">Player join link</label>
+      <input id="joinLink" type="text" readonly>
+      <button id="copyJoinLink">Copy link</button>
+      <h3>Players</h3>
+      <div id="hostPlayers" class="muted">Waiting for players...</div>
+      <button id="hostStart" disabled>Start game</button>
+      <button id="hostEnd">Close lobby</button>
+      <span id="hostStatus" class="muted" role="status"></span>
+    </div>
+  </section>
+
+  <section id="hostActivitySection" hidden>
+    <h2>Action feed</h2>
+    <ol id="hostActivityFeed" class="activity-feed" aria-live="polite"></ol>
+  </section>
+
+  <section>
+    <h2>Preview paper <small>(newest on top; what the printer receives)</small></h2>
+    <div id="paper"></div>
+  </section>
+</div>
+
+<div id="playerView" hidden>
+  <section id="playerJoin">
+    <h2 id="playerJoinHeading">Join game</h2>
+    <p id="playerJoinCode" class="muted"></p>
+    <label for="playerName">Player name</label>
+    <input id="playerName" type="text" maxlength="40" placeholder="Your name">
+    <label for="playerDeck">Decklist</label>
+    <textarea id="playerDeck" placeholder="1 Sol Ring&#10;1 Command Tower&#10;..."></textarea>
+    <button id="playerJoinButton">Load deck and join</button>
+    <button id="playerDeckCancel" hidden>Back</button>
+    <span id="playerJoinStatus" class="muted" role="status"></span>
+  </section>
+  <section id="playerWaiting" hidden>
+    <h2>Waiting for the host</h2>
+    <p id="waitingStatus" class="muted">Your deck is ready. The host will start the game.</p>
+    <div id="playerRematchOptions" hidden>
+      <p>The host is preparing a new game in this lobby. Choose your deck:</p>
+      <button id="playerSameDeck">Use the same deck</button>
+      <button id="playerNewDeck">Load a new deck</button>
+    </div>
+  </section>
+  <section id="playerGame" hidden>
+    <h2 id="playerHeading"></h2>
+    <p>Library: <b id="playerLibraryCount">0</b> card(s)</p>
+    <div class="player-actions">
+      <button id="playerDraw">Draw (print next)</button>
+      <button id="playerTutor">Tutor</button>
+      <button id="playerShuffle">Shuffle library</button>
+      <button id="playerReset">Reset deck</button>
+    </div>
+    <p id="playerStatus" class="muted" role="status"></p>
+  </section>
+  <section id="playerActivitySection" hidden>
+    <h2>Action feed</h2>
+    <ol id="playerActivityFeed" class="activity-feed" aria-live="polite"></ol>
+  </section>
+</div>
+
+<dialog id="tutorDialog">
+  <h2 id="tutorTitle">Tutor a card</h2>
+  <p class="muted">Search the current library. Choose to print and remove the card, or place it back in the library.</p>
+  <label for="tutorSearch">Card name</label>
+  <input id="tutorSearch" type="text" list="tutorList" autocomplete="off">
+  <datalist id="tutorList"></datalist>
+  <button id="tutorFind" type="button">Find card</button>
+  <p id="tutorStatus" class="muted" role="status"></p>
+  <div id="tutorActions" hidden>
+    <p id="tutorFound"></p>
+    <div class="tutor-actions">
+      <button id="tutorPrint" type="button">Print and remove from library</button>
+    </div>
+    <label for="tutorPosition">Position in library (1 = top)</label>
+    <input id="tutorPosition" type="number" min="1" step="1" value="1">
+    <div class="tutor-actions">
+      <button id="tutorPlace" type="button">Place at this position</button>
+    </div>
+  </div>
+  <div class="tutor-actions">
+    <button id="tutorClose" type="button">Close</button>
+  </div>
+</dialog>
+
+<script>
+/* ===================================================================
+   LAYER 1: PRINTER (knows nothing about Magic)
+   Receipt builder -> ESC/POS bytes + on-screen preview items.
+   ESC/POS = the command language most receipt printers speak
+   (e.g. ESC @ = reset, ESC a = align, ESC E = bold, GS ! = size).
+   =================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function renderHostHelp(){
+  $('hostHelp').textContent = location.protocol === 'https:'
+    ? 'This hosted HTTPS app can run from your iPhone. Use a browser with Bluetooth LE support (such as Bluefy), connect the printer, then share the lobby link with players.'
+    : 'For local mode, run py mtg-machine-server.py on this computer and open http://localhost:8765. Create a lobby and share its link with players on the same Wi-Fi. Allow Python through Windows Firewall on Private networks if prompted.';
+}
+
+// Printers only reliably handle ASCII by default, so we sanitize text.
+function ascii(s){
+  return String(s)
+    .replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"')
+    .replace(/[\u2013\u2014\u2212]/g,'-').replace(/\u2022/g,'*').replace(/\u2026/g,'...')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^\x20-\x7e\n]/g,'?');
+}
+function wrap(s, cols){
+  const out = [];
+  for (const para of s.split('\n')){
+    let line = '';
+    for (let w of para.split(/\s+/).filter(Boolean)){
+      while (w.length > cols){ if (line){out.push(line); line='';} out.push(w.slice(0,cols)); w = w.slice(cols); }
+      if (!line) line = w;
+      else if (line.length + 1 + w.length <= cols) line += ' ' + w;
+      else { out.push(line); line = w; }
+    }
+    out.push(line);
+  }
+  return out;
+}
+class Receipt {
+  constructor(cols = 32){ // 58mm paper, normal font = 384 dots / 12 dots per char = 32 columns
+    this.cols = cols; this.b = []; this.items = [];
+    this.al = 'l'; this.bd = false; this.tl = false;
+    this.raw(0x1b, 0x40); // ESC @ : initialize
+  }
+  raw(...x){ this.b.push(...x); return this; }
+  align(a){ this.al = a; return this.raw(0x1b, 0x61, {l:0,c:1,r:2}[a]); }
+  bold(on){ this.bd = on; return this.raw(0x1b, 0x45, on?1:0); }
+  tall(on){ this.tl = on; return this.raw(0x1d, 0x21, on?1:0); } // GS ! : double height
+  image(image){
+    const rowBytes = Math.ceil(image.width / 8);
+    this.items.push({image: image.preview, original: image.original});
+    this.raw(0x1d, 0x76, 0x30, 0, rowBytes & 0xff, rowBytes >> 8,
+             image.height & 0xff, image.height >> 8);
+    for (const byte of image.bytes) this.b.push(byte);
+    this.b.push(0x0a);
+    return this;
+  }
+  _push(line){
+    this.items.push({s:line, al:this.al, bd:this.bd, tl:this.tl});
+    for (const ch of line) this.b.push(ch.charCodeAt(0));
+    this.b.push(0x0a);
+  }
+  text(s = ''){ for (const l of wrap(ascii(s), this.cols)) this._push(l); return this; }
+  rule(ch = '-'){ this._push(ch.repeat(this.cols)); return this; }
+  feed(n = 1){ this.raw(0x1b, 0x64, n); for (let i=0;i<n;i++) this.items.push({s:'',al:'l',bd:false,tl:false}); return this; }
+  build(){ return {bytes: new Uint8Array(this.b), items: this.items}; }
+}
+
+/* ---- Transports: how bytes get to a printer. Swap freely. ---- */
+const CHUNK = 20, DELAY = 20; // BLE writes: small chunks, short pause (tune later)
+const BLE_SERVICES = [ // common receipt-printer service UUIDs; we log what we find
+  '000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+  '0000ff00-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb',
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+];
+const log = m => { $('log').textContent = new Date().toLocaleTimeString() + '  ' + m + '\n' + $('log').textContent; };
+
+const transports = {
+  preview: {
+    label: 'On-screen preview (no printer)',
+    ready: () => true,
+    async connect(){},
+    async send(rc){
+      const d = document.createElement('div'); d.className = 'slip';
+      d.innerHTML = rc.items.map(i => i.image
+        ? `<div class="art-pair"><figure><figcaption>Original</figcaption><img src="${esc(i.original)}" alt="Original card art"></figure><figure><figcaption>Print preview</figcaption><img src="${i.image}" alt="Grayscale thermal print preview"></figure></div>`
+        : `<div style="text-align:${{l:'left',c:'center',r:'right'}[i.al]};font-weight:${i.bd?700:400};${i.tl?'line-height:2.4;':''}">${esc(i.s)||'&nbsp;'}</div>`).join('');
+      $('paper').prepend(d);
+    }
+  },
+  ble: {
+    label: 'Bluetooth LE (Web Bluetooth)', ch: null,
+    ready(){ return !!this.ch && this.ch.service.device.gatt.connected; },
+    async connect(){
+      if (!navigator.bluetooth) throw new Error('No Web Bluetooth in this browser. Use Chrome/Edge (Android/desktop). On iPhone: the Bluefy app.');
+      const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
+      log('Picked device: ' + (dev.name || '(unnamed)'));
+      const srv = await dev.gatt.connect();
+      this.ch = null;
+      for (const s of await srv.getPrimaryServices()){
+        for (const c of await s.getCharacteristics()){
+          const p = ['read','write','writeWithoutResponse','notify'].filter(k => c.properties[k]).join(',');
+          log(`service ${s.uuid}  char ${c.uuid}  [${p}]`);
+          if (!this.ch && (c.properties.writeWithoutResponse || c.properties.write)) this.ch = c;
+        }
+      }
+      if (!this.ch) throw new Error('Connected, but no writable characteristic found in the known services. Copy the log lines and send them to me.');
+      log('Using characteristic ' + this.ch.uuid);
+    },
+    async send(rc){
+      if (!this.ready()) throw new Error('Printer not connected');
+      const d = rc.bytes;
+      for (let i = 0; i < d.length; i += CHUNK){
+        const part = d.slice(i, i + CHUNK);
+        if (this.ch.properties.writeWithoutResponse) await this.ch.writeValueWithoutResponse(part);
+        else await this.ch.writeValueWithResponse(part);
+        await sleep(DELAY);
+      }
+    }
+  }
+  // Later: server: POST bytes to a Raspberry Pi (python-escpos) for USB printing.
+};
+let transport = transports.preview;
+
+/* ---- One shared print queue. Failed job stays at the front and pauses. ---- */
+const queue = []; let paused = false, busy = false;
+function enqueue(label, receipt){ queue.push({label, receipt}); renderQueue(); pump(); }
+async function pump(){
+  if (busy) return; busy = true;
+  while (queue.length && !paused){
+    try { await transport.send(queue[0].receipt); queue.shift(); }
+    catch (e){ log('PRINT ERROR: ' + e.message + ' (queue paused)'); paused = true; }
+    renderQueue();
+  }
+  busy = false;
+}
+function renderQueue(){ $('qcount').textContent = queue.length; $('pause').textContent = paused ? 'Resume' : 'Pause'; }
+
+/* ===================================================================
+   LAYER 2: MTG (turns cards into Receipts; knows nothing about hardware)
+   =================================================================== */
+function cardReceipt(card, who, art = []){
+  const r = new Receipt();
+  card.faces.forEach((f, i) => {
+    if (i) r.rule('=');
+    r.bold(true).tall(true).text(f.name).tall(false).bold(false);
+    if (art[i]) r.align('c').image(art[i]).align('l');
+    if (f.mana_cost) r.align('r').text(f.mana_cost).align('l');
+    r.text(f.type_line).rule();
+    if (f.oracle_text) r.text(f.oracle_text);
+    const pt = f.power != null ? `${f.power}/${f.toughness}`
+             : f.loyalty != null ? `Loyalty ${f.loyalty}`
+             : f.defense != null ? `Defense ${f.defense}` : '';
+    if (pt) r.rule().bold(true).align('r').text(pt).align('l').bold(false);
+  });
+  r.rule('.').text(who).feed(3);
+  return r.build();
+}
+function testReceipt(){
+  const r = new Receipt();
+  r.align('c').bold(true).text('PRINTER TEST').bold(false).align('l').rule();
+  r.text('12345678901234567890123456789012');
+  r.text('^ should be exactly one full line (32 cols)');
+  r.bold(true).text('Bold text').bold(false);
+  r.tall(true).text('Tall text').tall(false);
+  r.align('r').text('Right').align('c').text('Center').align('l');
+  r.text('Symbols: {2}{G}{G} \u2014 \u2019 caf\u00e9');
+  r.rule().feed(3);
+  return r.build();
+}
+
+/* ---- Decklist parsing (Moxfield / Archidekt text exports) ---- */
+function parseDecklist(t){
+  const out = [];
+  for (let line of t.split(/\r?\n/)){
+    line = line.trim();
+    if (/^(sideboard|maybeboard)/i.test(line)) break;
+    const m = line.match(/^(\d+)x?\s+(.+)$/i); if (!m) continue;
+    const name = m[2].replace(/\s*\[[^\]]*\]\s*$/,'')
+                     .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+\S+)?(\s+\*\w+\*)?$/,'').trim();
+    out.push({qty:+m[1], name});
+  }
+  return out;
+}
+
+/* ---- Scryfall (batch endpoint: 75 cards per request, ~100ms apart) ---- */
+const CK = 'mtg-cache-v3';
+const imageUrls = x => {
+  const images = x && x.image_uris;
+  return images ? [...new Set([images.art_crop, images.normal, images.large, images.small].filter(Boolean))] : [];
+};
+const face = (x, fallbackUrls = []) => {
+  const urls = [...new Set([...imageUrls(x), ...fallbackUrls])];
+  return {name:x.name, mana_cost:x.mana_cost||'', type_line:x.type_line||'', oracle_text:x.oracle_text||'',
+          image_url:urls[0] || '', image_urls:urls,
+          power:x.power, toughness:x.toughness, loyalty:x.loyalty, defense:x.defense};
+};
+const trim = c => {
+  const cardFaces = c.card_faces || [];
+  const textFaces = cardFaces.length && !c.oracle_text ? cardFaces : [c];
+  const fallbackUrls = imageUrls(c);
+  if (!fallbackUrls.length && textFaces.length === 1){
+    for (const f of cardFaces) fallbackUrls.push(...imageUrls(f));
+  }
+  const sharedArt = cardFaces.length > 1 && fallbackUrls.length > 0 && cardFaces.every(f => !imageUrls(f).length);
+  return {name:c.name, shared_art:sharedArt, faces:textFaces.map((f, i) => face(f, i === 0 ? fallbackUrls : []))};
+};
+const loadStatus = message => {
+  const target = $('lstat') || $('playerJoinStatus');
+  if (target) target.textContent = message;
+};
+async function fetchCards(names){
+  const cache = JSON.parse(localStorage.getItem(CK) || '{}');
+  const need = [...new Set(names)].filter(n => !cache[n.toLowerCase()]);
+  let batchOk = true;
+  try {
+  for (let i = 0; i < need.length; i += 75){
+    loadStatus(`Fetching ${i+1}-${Math.min(i+75,need.length)} of ${need.length}...`);
+    const res = await fetch('https://api.scryfall.com/cards/collection', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json;q=0.9,*/*;q=0.8'},
+      body: JSON.stringify({identifiers: need.slice(i,i+75).map(name => ({name}))})
+    });
+    if (!res.ok) throw new Error('Scryfall error ' + res.status);
+    for (const c of (await res.json()).data){
+      const t = trim(c); cache[t.name.toLowerCase()] = t; cache[t.faces[0].name.toLowerCase()] = t;
+    }
+    await sleep(120);
+  }
+  } catch (e){
+    if (!(e instanceof TypeError)) throw e;
+    log('Batch request failed (' + e.message + '). Trying one card at a time...');
+    batchOk = false;
+  }
+  if (!batchOk){
+    const rest = need.filter(n => !cache[n.toLowerCase()]);
+    for (let k = 0; k < rest.length; k++){
+      loadStatus(`Fetching card ${k+1} of ${rest.length}...`);
+      const res = await fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(rest[k]));
+      if (res.ok){ const t = trim(await res.json()); cache[t.name.toLowerCase()] = t; cache[t.faces[0].name.toLowerCase()] = t; }
+      else if (res.status !== 404) throw new Error('Scryfall error ' + res.status);
+      await sleep(110);
+    }
+  }
+  try { localStorage.setItem(CK, JSON.stringify(cache)); } catch {}
+  return n => cache[n.toLowerCase()];
+}
+
+/* ---- Game state ---- */
+let players = [], uid = 0;
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const params = new URLSearchParams(location.search);
+const playerMode = params.get('role') === 'player';
+const gameCode = (params.get('game') || '').toUpperCase();
+let hostToken = '', playerToken = '', playerId = '', playerBusy = false;
+let hostPolling = false, playerPolling = false;
+let hostGameStarted = false, playerRound = 1, playerReady = false, rematchDeckFormOpen = false;
+let hostActivityCursor = 0, playerActivityCursor = 0;
+const api = async (path, body) => {
+  const options = {cache:'no-store'};
+  if (body !== undefined){
+    options.method = 'POST';
+    options.headers = {'Content-Type':'application/json'};
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+  return result;
+};
+const who = i => `P${i+1} ${players[i].name}`;
+function loadArt(url){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const scale = Math.min(384 / img.naturalWidth, 400 / img.naturalHeight);
+        const width = Math.max(1, Math.round(img.naturalWidth * scale));
+        const height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const pixels = ctx.getImageData(0, 0, width, height).data;
+        const gray = new Float32Array(width * height), histogram = new Uint32Array(256);
+        for (let i = 0; i < gray.length; i++){
+          const p = i * 4;
+          const value = Math.round(0.2126 * pixels[p] + 0.7152 * pixels[p+1] + 0.0722 * pixels[p+2]);
+          gray[i] = value; histogram[value]++;
+        }
+        const percentile = fraction => {
+          const target = gray.length * fraction;
+          let count = 0;
+          for (let value = 0; value < histogram.length; value++){
+            count += histogram[value];
+            if (count >= target) return value;
+          }
+          return 255;
+        };
+        const low = percentile(0.02), high = Math.max(low + 1, percentile(0.98));
+        for (let i = 0; i < gray.length; i++) gray[i] = Math.max(0, Math.min(255, (gray[i] - low) * 255 / (high - low)));
+
+        const meanAt = gamma => {
+          let sum = 0;
+          for (const value of gray) sum += Math.pow(value / 255, gamma) * 255;
+          return sum / gray.length;
+        };
+        let gamma = 0.5;
+        if (meanAt(gamma) < 140){
+          let lower = 0.25, upper = gamma;
+          for (let i = 0; i < 8; i++){
+            const middle = (lower + upper) / 2;
+            if (meanAt(middle) < 140) upper = middle;
+            else lower = middle;
+          }
+          gamma = (lower + upper) / 2;
+        }
+
+        const rowBytes = Math.ceil(width / 8), bytes = new Uint8Array(rowBytes * height);
+        let current = new Float32Array(width + 2), next = new Float32Array(width + 2);
+        for (let y = 0; y < height; y++){
+          for (let x = 0; x < width; x++){
+            const i = y * width + x, center = gray[i];
+            let blur = center * 4;
+            for (let dy = -1; dy <= 1; dy++){
+              for (let dx = -1; dx <= 1; dx++){
+                if (!dx && !dy) continue;
+                const weight = dx && dy ? 1 : 2;
+                const sx = Math.max(0, Math.min(width - 1, x + dx));
+                const sy = Math.max(0, Math.min(height - 1, y + dy));
+                blur += gray[sy * width + sx] * weight;
+              }
+            }
+            const sharpened = Math.max(0, Math.min(255, center + (center - blur / 16) * 0.35));
+            const corrected = Math.pow(sharpened / 255, gamma) * 255;
+            const value = Math.max(0, Math.min(255, corrected + current[x+1]));
+            const quantized = value < 128 ? 0 : 255;
+            const error = value - quantized;
+            if (quantized === 0) bytes[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+            current[x+2] += error * 7 / 16;
+            next[x] += error * 3 / 16;
+            next[x+1] += error * 5 / 16;
+            next[x+2] += error / 16;
+          }
+          current = next; next = new Float32Array(width + 2);
+        }
+        const previewCanvas = document.createElement('canvas');
+        previewCanvas.width = width; previewCanvas.height = height;
+        const previewCtx = previewCanvas.getContext('2d');
+        const preview = previewCtx.createImageData(width, height);
+        for (let y = 0; y < height; y++){
+          for (let x = 0; x < width; x++){
+            const p = (y * width + x) * 4;
+            const black = bytes[y * rowBytes + (x >> 3)] & (0x80 >> (x & 7));
+            const shade = black ? 0 : 255;
+            preview.data[p] = preview.data[p+1] = preview.data[p+2] = shade;
+            preview.data[p+3] = 255;
+          }
+        }
+        previewCtx.putImageData(preview, 0, 0);
+        resolve({width, height, bytes, original:url, preview:previewCanvas.toDataURL('image/png')});
+      } catch (e){ reject(new Error('Could not convert card art: ' + e.message)); }
+    };
+    img.onerror = () => reject(new Error('Could not load card art image.'));
+    img.src = url;
+  });
+}
+async function loadCardArt(cardFace){
+  const urls = cardFace.image_urls || (cardFace.image_url ? [cardFace.image_url] : []);
+  if (!urls.length) throw new Error('No art image URL is available for ' + cardFace.name + '.');
+  let lastError;
+  for (const url of urls){
+    try { return await loadArt(url); }
+    catch (e){ lastError = e; }
+  }
+  throw new Error('All image versions failed for ' + cardFace.name + ': ' + lastError.message);
+}
+async function printCard(i, c){
+  let art = [];
+  if ($('artmode').checked){
+    art = await Promise.all(c.card.faces.map(async f => {
+      if (c.card.shared_art && !f.image_urls.length) return null;
+      try { return await loadCardArt(f); }
+      catch (e){ log('ART ERROR: ' + e.message + ' Printing this face without art.'); return null; }
+    }));
+  }
+  enqueue(c.card.name, cardReceipt(c.card, who(i), art));
+}
+const hostStorageKey = 'mtg-machine-host';
+const playerStorageKey = () => 'mtg-machine-player-' + gameCode;
+const clientStorageKey = () => 'mtg-machine-client-' + gameCode;
+let playerSeat = 0, remotePrintChain = Promise.resolve();
+
+function renderHostState(state){
+  players = state.players.map(p => ({id:p.id, name:p.name, seat:p.seat, ready:p.ready}));
+  hostGameStarted = state.started;
+  $('hostCode').textContent = state.game_code;
+  $('joinLink').value = state.join_url;
+  $('hostCreate').hidden = true;
+  $('hostLobbyDetails').hidden = false;
+  $('hostActivitySection').hidden = false;
+  $('hostPlayers').replaceChildren();
+  if (!state.players.length) $('hostPlayers').textContent = 'Waiting for players...';
+  else {
+    const list = document.createElement('ul');
+    for (const p of state.players){
+      const item = document.createElement('li');
+      item.textContent = `Player ${p.seat}: ${p.name} (${p.deck_count} cards${state.started ? '' : p.ready ? ', ready' : ', choosing a deck'})`;
+      list.appendChild(item);
+    }
+    $('hostPlayers').appendChild(list);
+  }
+  $('hostStart').disabled = !state.players.length || (!state.started && state.players.some(p => !p.ready));
+  $('hostStart').textContent = state.started ? 'Start new game' : 'Start game';
+  $('hostStatus').textContent = state.started ? 'Players can now manage their libraries.' :
+    !state.players.length ? 'Waiting for players to join.' :
+    state.players.some(p => !p.ready) ? 'Waiting for players to choose their deck.' : 'Players are ready.';
+}
+const activityDescriptions = {
+  draw:'drew a card',
+  tutor_print:'tutored and printed a card',
+  tutor_place:'reordered a card in their library',
+  shuffle:'shuffled their library',
+  reset:'reset their deck',
+  new_game:'started a new game'
+};
+function appendActivity(containerId, items){
+  const container = $(containerId);
+  for (const item of items){
+    const line = document.createElement('li');
+    const timeLabel = new Date(item.created_at * 1000).toLocaleTimeString();
+    line.textContent = `${timeLabel} — ${item.player_name} ${activityDescriptions[item.action] || 'performed an action'}.`;
+    container.appendChild(line);
+    while (container.children.length > 200) container.firstElementChild.remove();
+  }
+}
+function handleHostEvent(event){
+  const index = players.findIndex(p => p.id === event.player_id);
+  if (index < 0){ log('ACTION ERROR: Player is not in the current lobby.'); return; }
+  if (event.action === 'draw' || event.action === 'tutor_print'){
+    remotePrintChain = remotePrintChain.then(() => printCard(index, {card:event.card}))
+      .catch(e => log('PRINT ERROR: ' + e.message));
+  } else if (event.action === 'tutor_place'){
+    log(`${event.player_name} placed ${event.card_name} at library position ${event.position}.`);
+  } else if (event.action === 'shuffle') log(`${event.player_name} shuffled their library.`);
+  else if (event.action === 'reset') log(`${event.player_name} reset their deck.`);
+}
+async function pollHost(){
+  if (!hostToken || hostPolling) return;
+  hostPolling = true;
+  try {
+    const activeToken = hostToken, token = encodeURIComponent(activeToken);
+    const state = await api('/api/host/state?token=' + token);
+    if (hostToken !== activeToken) return;
+    renderHostState(state);
+    const result = await api('/api/host/events?token=' + token);
+    if (hostToken !== activeToken) return;
+    result.events.forEach(handleHostEvent);
+    const activity = await api('/api/activity?token=' + token + '&after=' + hostActivityCursor);
+    if (hostToken !== activeToken) return;
+    appendActivity('hostActivityFeed', activity.items);
+    for (const item of activity.items) hostActivityCursor = Math.max(hostActivityCursor, item.id);
+  } catch (e){ $('hostStatus').textContent = 'Relay connection error: ' + e.message; }
+  finally {
+    hostPolling = false;
+    if (hostToken) setTimeout(pollHost, 700);
+  }
+}
+async function createHostGame(){
+  $('hostCreate').disabled = true;
+  $('hostStatus').textContent = 'Creating lobby...';
+  try {
+    const result = await api('/api/create', {});
+    hostActivityCursor = 0;
+    $('hostActivityFeed').replaceChildren();
+    hostToken = result.host_token;
+    sessionStorage.setItem(hostStorageKey, JSON.stringify({token:hostToken}));
+    renderHostState({game_code:result.game_code, join_url:result.join_url, started:false, players:[]});
+    pollHost();
+  } catch (e){
+    $('hostStatus').textContent = 'Could not create lobby. Start the local server with py mtg-machine-server.py. ' + e.message;
+    $('hostCreate').disabled = false;
+  }
+}
+async function restoreHostGame(){
+  const saved = sessionStorage.getItem(hostStorageKey);
+  if (!saved) return;
+  $('hostCreate').disabled = true;
+  let savedToken = '';
+  try {
+    const session = JSON.parse(saved);
+    savedToken = session.token;
+    hostToken = savedToken;
+    const state = await api('/api/host/state?token=' + encodeURIComponent(savedToken));
+    if (hostToken !== savedToken) return;
+    renderHostState(state);
+    pollHost();
+  } catch {
+    if (hostToken !== savedToken) return;
+    hostToken = '';
+    sessionStorage.removeItem(hostStorageKey);
+    $('hostCreate').disabled = false;
+  }
+}
+async function startHostGame(){
+  const startingNewGame = hostGameStarted;
+  $('hostStart').disabled = true;
+  try {
+    if (startingNewGame){
+      await api('/api/new-game', {host_token:hostToken});
+      $('hostStatus').textContent = 'New game started. Players can keep their deck or choose a new one.';
+    } else {
+      await api('/api/start', {host_token:hostToken});
+      $('hostStatus').textContent = 'Game started.';
+    }
+    pollHost();
+  } catch (e){ $('hostStatus').textContent = 'Could not start game: ' + e.message; pollHost(); }
+}
+async function endHostGame(){
+  if (!hostToken) return;
+  try { await api('/api/end', {host_token:hostToken}); }
+  catch (e){ $('hostStatus').textContent = 'Could not end game: ' + e.message; return; }
+  hostToken = '';
+  players = [];
+  sessionStorage.removeItem(hostStorageKey);
+  $('hostLobbyDetails').hidden = true;
+  $('hostActivitySection').hidden = true;
+  $('hostCreate').hidden = false;
+  $('hostCreate').disabled = false;
+}
+async function copyJoinLink(){
+  try {
+    await navigator.clipboard.writeText($('joinLink').value);
+    $('hostStatus').textContent = 'Join link copied.';
+  } catch (e){ $('hostStatus').textContent = 'Could not copy link: ' + e.message; }
+}
+function renderPlayerGame(){
+  if (!players.length) return;
+  const p = players[0];
+  $('playerHeading').textContent = `Player ${playerSeat}: ${p.name}`;
+  $('playerLibraryCount').textContent = p.lib.length;
+  $('playerDraw').disabled = playerBusy || !p.lib.length;
+  $('playerTutor').disabled = playerBusy || !p.lib.length;
+  $('playerShuffle').disabled = playerBusy || p.lib.length < 2;
+  $('playerReset').disabled = playerBusy;
+}
+function showPlayerWaiting(){
+  $('playerJoin').hidden = true;
+  $('playerWaiting').hidden = false;
+  $('playerGame').hidden = true;
+  $('playerRematchOptions').hidden = playerReady;
+}
+function showPlayerGame(){
+  $('playerJoin').hidden = true;
+  $('playerWaiting').hidden = true;
+  $('playerGame').hidden = false;
+  $('playerRematchOptions').hidden = true;
+  renderPlayerGame();
+}
+function savePlayerSession(){
+  if (!playerToken || !players.length) return;
+  try {
+    sessionStorage.setItem(playerStorageKey(), JSON.stringify({
+      token:playerToken, id:playerId, seat:playerSeat, uid, round:playerRound, player:players[0]
+    }));
+  } catch (e){ $('playerStatus').textContent = 'Could not save this device session: ' + e.message; }
+}
+function getClientId(){
+  let id = sessionStorage.getItem(clientStorageKey());
+  if (!id){
+    id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    sessionStorage.setItem(clientStorageKey(), id);
+  }
+  return id;
+}
+async function joinPlayer(){
+  const name = $('playerName').value.trim(), list = parseDecklist($('playerDeck').value);
+  const isRematch = Boolean(playerToken);
+  if (!gameCode){ $('playerJoinStatus').textContent = 'Open the player join link from the printer host.'; return; }
+  if (!name){ $('playerJoinStatus').textContent = 'Enter your player name.'; return; }
+  if (!list.length){ $('playerJoinStatus').textContent = 'Enter a decklist with lines such as "1 Sol Ring".'; return; }
+  $('playerJoinButton').disabled = true;
+  loadStatus('Loading deck from Scryfall...');
+  try {
+    const lookup = await fetchCards(list.map(x => x.name)), missing = [];
+    const deck = list.flatMap(x => {
+      const card = lookup(x.name);
+      if (!card){ missing.push(x.name); return []; }
+      return Array(x.qty).fill(card);
+    });
+    if (!deck.length) throw new Error('No cards in this deck were found.');
+    loadStatus(isRematch ? 'Saving your new deck...' : 'Joining game...');
+    let result;
+    if (isRematch){
+      result = await api('/api/ready', {
+        player_token:playerToken, round:playerRound, mode:'new', name, deck_count:deck.length
+      });
+      playerReady = true;
+    } else {
+      result = await api('/api/join', {
+        game_code:gameCode, client_id:getClientId(), name, deck_count:deck.length
+      });
+      playerToken = result.player_token;
+      playerId = result.player_id;
+      playerSeat = result.seat;
+      playerRound = result.round;
+      playerReady = true;
+    }
+    players = [{
+      name:result.name || name,
+      deck,
+      lib:shuffle(deck.map(card => ({uid:++uid, card})))
+    }];
+    rematchDeckFormOpen = false;
+    $('playerName').value = players[0].name;
+    $('playerActivitySection').hidden = false;
+    $('playerJoinHeading').textContent = 'Join game';
+    $('playerJoinButton').textContent = 'Load deck and join';
+    $('playerDeckCancel').hidden = true;
+    savePlayerSession();
+    $('waitingStatus').textContent = `Deck ready (${deck.length} cards). Waiting for the host to start.`;
+    if (missing.length) $('waitingStatus').textContent += ` Not found: ${[...new Set(missing)].join('; ')}`;
+    showPlayerWaiting();
+    startPlayerPolling();
+  } catch (e){ $('playerJoinStatus').textContent = 'Could not join: ' + e.message; }
+  finally { $('playerJoinButton').disabled = false; }
+}
+async function restorePlayerSession(){
+  if (!gameCode){ $('playerJoinCode').textContent = 'Open the join link from the printer host.'; $('playerJoinButton').disabled = true; return; }
+  $('playerJoinCode').textContent = 'Game code: ' + gameCode;
+  const saved = sessionStorage.getItem(playerStorageKey());
+  if (!saved) return;
+  try {
+    const session = JSON.parse(saved);
+    playerToken = session.token; playerId = session.id; playerSeat = session.seat; uid = session.uid || 0;
+    players = [session.player];
+    const state = await api('/api/player/state?token=' + encodeURIComponent(playerToken));
+    if (state.ended) throw new Error('The host ended this game.');
+    if (state.round !== playerRound){
+      playerRound = state.round;
+      playerReady = state.ready;
+      rematchDeckFormOpen = false;
+    } else if (state.ready) playerReady = true;
+    $('playerName').value = session.player.name;
+    $('playerActivitySection').hidden = false;
+    if (state.started) showPlayerGame();
+    else if (playerReady) showPlayerWaiting();
+    else showPlayerRematchChoice();
+    startPlayerPolling();
+  } catch (e){
+    playerToken = ''; players = [];
+    sessionStorage.removeItem(playerStorageKey());
+    $('playerJoinStatus').textContent = 'Your previous session is unavailable. Re-enter your decklist to join. ' + e.message;
+  }
+}
+function showPlayerRematchChoice(){
+  $('playerJoin').hidden = true;
+  $('playerWaiting').hidden = false;
+  $('playerGame').hidden = true;
+  $('playerRematchOptions').hidden = false;
+  $('waitingStatus').textContent = 'Choose whether to reuse your previous deck or load a different one.';
+}
+async function useSameDeck(){
+  $('playerSameDeck').disabled = true;
+  $('playerNewDeck').disabled = true;
+  try {
+    const result = await api('/api/ready', {
+      player_token:playerToken, round:playerRound, mode:'same'
+    });
+    const p = players[0];
+    p.lib = shuffle(p.deck.map(card => ({uid:++uid, card})));
+    playerRound = result.round;
+    playerReady = true;
+    savePlayerSession();
+    $('waitingStatus').textContent = `Ready with the same deck (${p.deck.length} cards). Waiting for the host.`;
+    showPlayerWaiting();
+  } catch (e){ $('waitingStatus').textContent = 'Could not ready your deck: ' + e.message; }
+  finally {
+    $('playerSameDeck').disabled = false;
+    $('playerNewDeck').disabled = false;
+  }
+}
+function chooseNewDeck(){
+  rematchDeckFormOpen = true;
+  $('playerWaiting').hidden = true;
+  $('playerJoin').hidden = false;
+  $('playerName').value = players[0].name;
+  $('playerDeck').value = '';
+  $('playerJoinHeading').textContent = 'Load a new deck';
+  $('playerJoinButton').textContent = 'Load new deck and ready';
+  $('playerDeckCancel').hidden = false;
+  $('playerJoinStatus').textContent = '';
+}
+function cancelNewDeck(){
+  rematchDeckFormOpen = false;
+  $('playerJoin').hidden = true;
+  $('playerWaiting').hidden = false;
+}
+async function pollPlayerState(){
+  if (!playerToken || playerPolling) return;
+  playerPolling = true;
+  try {
+    const state = await api('/api/player/state?token=' + encodeURIComponent(playerToken));
+    if (state.ended){
+      $('waitingStatus').textContent = 'The host ended this game.';
+      playerToken = '';
+      sessionStorage.removeItem(playerStorageKey());
+      return;
+    }
+    if (state.round !== playerRound){
+      playerRound = state.round;
+      playerReady = state.ready;
+      rematchDeckFormOpen = false;
+    } else if (state.ready) playerReady = true;
+    if (state.started) showPlayerGame();
+    else if (playerReady) {
+      showPlayerWaiting();
+      $('waitingStatus').textContent = state.host_online ? 'Your deck is ready. Waiting for the host to start.' : 'Printer host is offline. Waiting for it to reconnect.';
+    } else if (!rematchDeckFormOpen) showPlayerRematchChoice();
+    const activity = await api('/api/activity?token=' + encodeURIComponent(playerToken) + '&after=' + playerActivityCursor);
+    appendActivity('playerActivityFeed', activity.items);
+    for (const item of activity.items) playerActivityCursor = Math.max(playerActivityCursor, item.id);
+  } catch (e){
+    if ($('playerGame').hidden) $('waitingStatus').textContent = 'Connection lost: ' + e.message;
+    else $('playerStatus').textContent = 'Connection lost: ' + e.message;
+  } finally {
+    playerPolling = false;
+    if (playerToken) setTimeout(pollPlayerState, 1200);
+  }
+}
+function startPlayerPolling(){ if (!playerPolling) pollPlayerState(); }
+async function sendPlayerAction(action, data = {}){
+  if (playerBusy) return false;
+  playerBusy = true;
+  renderPlayerGame();
+  try {
+    await api('/api/action', {...data, action, player_token:playerToken});
+    return true;
+  } catch (e){
+    $('playerStatus').textContent = 'Action was not sent: ' + e.message;
+    return false;
+  } finally {
+    playerBusy = false;
+    renderPlayerGame();
+  }
+}
+async function playerDraw(){
+  const p = players[0], entry = p && p.lib[p.lib.length - 1];
+  if (!entry){ $('playerStatus').textContent = 'Your library is empty.'; return; }
+  if (await sendPlayerAction('draw', {card:entry.card})){
+    p.lib.pop(); savePlayerSession();
+    $('playerStatus').textContent = `${entry.card.name} sent to the printer.`;
+  }
+}
+async function playerShuffle(){
+  if (await sendPlayerAction('shuffle')){
+    shuffle(players[0].lib); savePlayerSession();
+    $('playerStatus').textContent = 'Library shuffled.';
+  }
+}
+async function playerReset(){
+  if (!confirm('Restore and shuffle your full deck?')) return;
+  if (await sendPlayerAction('reset')){
+    const p = players[0];
+    p.lib = shuffle(p.deck.map(card => ({uid:++uid, card})));
+    savePlayerSession();
+    $('playerStatus').textContent = 'Deck restored and shuffled.';
+  }
+}
+function openTutor(i){
+  const p = players[i], dialog = $('tutorDialog'), list = $('tutorList');
+  dialog.dataset.player = String(i);
+  dialog.dataset.uid = '';
+  $('tutorTitle').textContent = 'Tutor — ' + p.name;
+  $('tutorSearch').value = '';
+  $('tutorActions').hidden = true;
+  $('tutorStatus').textContent = p.lib.length ? 'Search for a card in this library.' : 'This library is empty.';
+  list.replaceChildren();
+  [...new Set(p.lib.map(c => c.card.name))].sort((a,b) => a.localeCompare(b)).forEach(name => {
+    const option = document.createElement('option');
+    option.value = name;
+    list.appendChild(option);
+  });
+  dialog.showModal();
+  $('tutorSearch').focus();
+}
+function selectedTutor(){
+  const dialog = $('tutorDialog'), i = Number(dialog.dataset.player), uid = Number(dialog.dataset.uid);
+  const p = players[i];
+  if (!p) return null;
+  const index = p.lib.findIndex(c => c.uid === uid);
+  if (index < 0){
+    $('tutorActions').hidden = true;
+    $('tutorStatus').textContent = 'That card is no longer in the library. Search again.';
+    return null;
+  }
+  return {i, p, index, card:p.lib[index]};
+}
+function findTutorCard(){
+  const i = Number($('tutorDialog').dataset.player), p = players[i];
+  const name = $('tutorSearch').value.trim().toLocaleLowerCase();
+  if (!name){ $('tutorStatus').textContent = 'Enter a card name to search.'; $('tutorActions').hidden = true; return; }
+  const matches = p.lib.filter(c => c.card.name.toLocaleLowerCase() === name);
+  if (!matches.length){
+    $('tutorStatus').textContent = 'That card is not in this library.';
+    $('tutorActions').hidden = true;
+    return;
+  }
+  $('tutorDialog').dataset.uid = String(matches[0].uid);
+  $('tutorFound').textContent = `Found ${matches.length} copy/copies of ${matches[0].card.name}. Choose what to do with one copy.`;
+  $('tutorPosition').max = String(p.lib.length);
+  $('tutorPosition').value = '1';
+  $('tutorStatus').textContent = '';
+  $('tutorActions').hidden = false;
+}
+async function tutorPrint(){
+  const selected = selectedTutor();
+  if (!selected) return;
+  if (playerMode && !await sendPlayerAction('tutor_print', {card:selected.card.card})) return;
+  selected.p.lib.splice(selected.index, 1);
+  $('tutorDialog').close();
+  if (playerMode){
+    savePlayerSession();
+    renderPlayerGame();
+    $('playerStatus').textContent = `${selected.card.card.name} sent to the printer.`;
+  } else printCard(selected.i, selected.card);
+}
+async function tutorPlace(){
+  const selected = selectedTutor();
+  if (!selected) return;
+  const position = Number($('tutorPosition').value), total = selected.p.lib.length;
+  if (!Number.isInteger(position) || position < 1 || position > total){
+    $('tutorStatus').textContent = `Enter a position from 1 to ${total}.`;
+    return;
+  }
+  if (playerMode && !await sendPlayerAction('tutor_place', {card_name:selected.card.card.name, position})) return;
+  const card = selected.p.lib.splice(selected.index, 1)[0];
+  selected.p.lib.splice(selected.p.lib.length - position + 1, 0, card);
+  $('tutorDialog').close();
+  if (playerMode){
+    savePlayerSession();
+    renderPlayerGame();
+    $('playerStatus').textContent = `${card.card.name} placed at library position ${position} (1 = top).`;
+  }
+}
+
+/* ===================================================================
+   UI wiring
+   =================================================================== */
+$('tsel').innerHTML = Object.entries(transports).map(([k,t]) => `<option value="${k}">${t.label}</option>`).join('');
+const stat = () => $('tstat').textContent = transport.ready() ? 'ready' : 'not connected';
+$('tsel').onchange = () => { transport = transports[$('tsel').value]; stat(); };
+$('connect').onclick = async () => {
+  try { await transport.connect(); log('Connected.'); } catch (e){ log('CONNECT ERROR: ' + e.message); }
+  stat();
+};
+$('test').onclick = () => enqueue('test', testReceipt());
+$('pause').onclick = () => { paused = !paused; renderQueue(); if (!paused) pump(); };
+$('clearq').onclick = () => { queue.length = 0; renderQueue(); };
+$('hostCreate').onclick = createHostGame;
+$('hostStart').onclick = startHostGame;
+$('hostEnd').onclick = endHostGame;
+$('copyJoinLink').onclick = copyJoinLink;
+$('playerJoinButton').onclick = joinPlayer;
+$('playerDeckCancel').onclick = cancelNewDeck;
+$('playerSameDeck').onclick = useSameDeck;
+$('playerNewDeck').onclick = chooseNewDeck;
+$('playerDraw').onclick = playerDraw;
+$('playerTutor').onclick = () => openTutor(0);
+$('playerShuffle').onclick = playerShuffle;
+$('playerReset').onclick = playerReset;
+$('tutorFind').onclick = findTutorCard;
+$('tutorPrint').onclick = tutorPrint;
+$('tutorPlace').onclick = tutorPlace;
+$('tutorClose').onclick = () => $('tutorDialog').close();
+$('tutorSearch').oninput = () => {
+  $('tutorDialog').dataset.uid = '';
+  $('tutorActions').hidden = true;
+  $('tutorStatus').textContent = 'Find the card to choose an action.';
+};
+$('tutorSearch').onkeydown = e => {
+  if (e.key === 'Enter'){ e.preventDefault(); findTutorCard(); }
+};
+window.addEventListener('error', e => log('SCRIPT ERROR: ' + e.message));
+window.addEventListener('unhandledrejection', e => log('ERROR: ' + (e.reason && e.reason.message || e.reason)));
+renderHostHelp(); stat(); renderQueue();
+if (playerMode){
+  $('hostView').hidden = true;
+  $('playerView').hidden = false;
+  restorePlayerSession();
+} else {
+  $('hostView').hidden = false;
+  $('playerView').hidden = true;
+  restoreHostGame();
+}
+</script>
+</body>
+</html>
