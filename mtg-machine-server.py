@@ -15,7 +15,9 @@ PUBLIC_URL = (
     os.environ.get("MTG_MACHINE_PUBLIC_URL")
     or os.environ.get("RENDER_EXTERNAL_URL", "")
 ).rstrip("/")
-MAX_PLAYERS = 4
+MAX_PLAYERS = 8
+MAX_STANDARD_PLAYERS = 4
+DRAFT_PLAYER_COUNTS = {"booster": MAX_PLAYERS, "winston": 2, "pick_two": 4}
 MAX_GAMES = 100
 MAX_BODY = 2 * 1024 * 1024
 MAX_ACTIVITY = 200
@@ -78,6 +80,62 @@ def add_activity(game, player_name, action):
     })
     if len(game["activity"]) > MAX_ACTIVITY:
         del game["activity"][:-MAX_ACTIVITY]
+
+
+def draft_player_count(game):
+    return DRAFT_PLAYER_COUNTS[game["draft_format"]]
+
+
+def valid_draft_card(card):
+    return (
+        isinstance(card, dict)
+        and isinstance(card.get("name"), str)
+        and isinstance(card.get("faces"), list)
+        and bool(card["faces"])
+    )
+
+
+def draft_player_state(game, player):
+    draft = game.get("draft")
+    if not draft:
+        raise ApiError(409, "The draft has not started.")
+    seat_index = player["seat"] - 1
+    phase = game["phase"]
+    draft_format = game["draft_format"]
+    if draft_format == "winston":
+        can_pick = phase == "draft" and seat_index == draft["turn"]
+        pile_index = draft["pile_index"] if can_pick else None
+        pile = draft["piles"][pile_index] if can_pick else []
+        return {
+            "phase": phase,
+            "draft_format": draft_format,
+            "draft_set": game["draft_set"],
+            "pack_number": 1,
+            "pick_number": draft["pick_number"],
+            "can_pick": can_pick,
+            "picked": not can_pick,
+            "pack": [],
+            "winston_pile_index": pile_index,
+            "winston_pile": pile,
+            "winston_stack_count": len(draft["stack"]),
+            "pool": draft["pools"][seat_index],
+            "built_deck": player.get("draft_build"),
+        }
+    can_pick = phase == "draft" and seat_index not in draft["picked"]
+    pack = draft["current_packs"][seat_index] if can_pick else []
+    return {
+        "phase": phase,
+        "draft_format": draft_format,
+        "draft_set": game["draft_set"],
+        "pack_number": draft["round_index"] + 1,
+        "pick_number": draft["pick_number"],
+        "can_pick": can_pick,
+        "picked": seat_index in draft["picked"],
+        "pack": pack,
+        "pick_count": min(2, len(pack)) if draft_format == "pick_two" else 1,
+        "pool": draft["pools"][seat_index],
+        "built_deck": player.get("draft_build"),
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -148,6 +206,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(page)
             elif path == "/api/health":
                 self.send_json(200, {"ok": True})
+            elif path == "/api/info":
+                with LOCK:
+                    game = self.require_game(self.query_value("game_code"))
+                    self.send_json(200, {
+                        "game_code": game["code"],
+                        "game_mode": game["game_mode"],
+                        "draft_format": game["draft_format"],
+                        "draft_set": game["draft_set"],
+                    })
             elif path == "/api/activity":
                 with LOCK:
                     token = self.query_value("token")
@@ -182,6 +249,10 @@ class Handler(BaseHTTPRequestHandler):
                         "started": game["started"],
                         "ended": game["ended"],
                         "round": game["round"],
+                        "game_mode": game["game_mode"],
+                        "draft_format": game["draft_format"],
+                        "draft_set": game["draft_set"],
+                        "phase": game["phase"],
                         "players": [
                             {
                                 "id": p["id"],
@@ -207,10 +278,18 @@ class Handler(BaseHTTPRequestHandler):
                         "started": game["started"],
                         "ended": game["ended"],
                         "round": game["round"],
+                        "game_mode": game["game_mode"],
+                        "draft_format": game["draft_format"],
+                        "draft_set": game["draft_set"],
+                        "phase": game["phase"],
                         "ready": player["ready"],
                         "host_online": time.time() - game["host_seen"] < 10,
                         "player": {"id": player["id"], "name": player["name"], "seat": player["seat"]},
                     })
+            elif path == "/api/draft/state":
+                with LOCK:
+                    game, player = self.require_player(self.query_value("token"))
+                    self.send_json(200, draft_player_state(game, player))
             else:
                 self.send_json(404, {"error": "Not found."})
         except ApiError as error:
@@ -228,6 +307,18 @@ class Handler(BaseHTTPRequestHandler):
                     cleanup_games(now)
                     if len(GAMES) >= MAX_GAMES:
                         raise ApiError(503, "The relay is at lobby capacity. Try again later.")
+                    game_mode = str(data.get("game_mode", "regular")).lower()
+                    if game_mode not in ("regular", "commander", "draft"):
+                        raise ApiError(400, "Choose Regular, Commander, or Draft as the game mode.")
+                    draft_format = str(data.get("draft_format", "booster")).lower()
+                    if game_mode == "draft" and draft_format not in DRAFT_PLAYER_COUNTS:
+                        raise ApiError(400, "Choose Booster Draft, Winston Draft, or Pick-Two Draft.")
+                    draft_set = str(data.get("draft_set", "")).strip().lower()
+                    if game_mode == "draft" and not (2 <= len(draft_set) <= 8 and draft_set.isalnum()):
+                        raise ApiError(400, "Enter a valid Scryfall set code for Draft.")
+                    if game_mode != "draft":
+                        draft_set = ""
+                        draft_format = "booster"
                     code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
                     while code in GAMES:
                         code = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
@@ -236,11 +327,16 @@ class Handler(BaseHTTPRequestHandler):
                         "code": code,
                         "join_url": join_url,
                         "host_token": new_token(),
+                        "game_mode": game_mode,
+                        "draft_format": draft_format,
+                        "draft_set": draft_set,
                         "players": [],
                         "events": [],
                         "activity": [],
                         "next_activity_id": 0,
                         "started": False,
+                        "phase": "lobby",
+                        "draft": None,
                         "ended": False,
                         "round": 1,
                         "host_seen": now,
@@ -262,25 +358,26 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(400, "Invalid player session.")
                     if not name or len(name) > 40:
                         raise ApiError(400, "Enter a player name up to 40 characters.")
-                    if deck_count < 1 or deck_count > 1000:
+                    if game["game_mode"] != "draft" and (deck_count < 1 or deck_count > 1000):
                         raise ApiError(400, "The submitted deck is empty or too large.")
                     player = next((p for p in game["players"] if p["client_id"] == client_id), None)
                     if player is None:
-                        if len(game["players"]) >= MAX_PLAYERS:
-                            raise ApiError(409, "This game already has four players.")
+                        capacity = draft_player_count(game) if game["game_mode"] == "draft" else MAX_STANDARD_PLAYERS
+                        if len(game["players"]) >= capacity:
+                            raise ApiError(409, "This game is at its player capacity.")
                         player = {
                             "id": new_token(),
                             "token": new_token(),
                             "client_id": client_id,
                             "name": name,
-                            "deck_count": deck_count,
+                            "deck_count": deck_count if game["game_mode"] != "draft" else 0,
                             "seat": len(game["players"]) + 1,
                             "ready": True,
                         }
                         game["players"].append(player)
                     else:
                         player["name"] = name
-                        player["deck_count"] = deck_count
+                        player["deck_count"] = deck_count if game["game_mode"] != "draft" else 0
                         player["ready"] = True
                     self.send_json(200, {
                         "player_id": player["id"],
@@ -288,35 +385,254 @@ class Handler(BaseHTTPRequestHandler):
                         "name": player["name"],
                         "seat": player["seat"],
                         "round": game["round"],
+                        "game_mode": game["game_mode"],
                     })
+            elif path == "/api/draft/start":
+                with LOCK:
+                    game = self.require_host(str(data.get("host_token", "")))
+                    if game["game_mode"] != "draft":
+                        raise ApiError(409, "This lobby is not a Draft game.")
+                    if game["ended"] or game["started"] or game["phase"] != "lobby":
+                        raise ApiError(409, "This Draft lobby is not ready to start.")
+                    player_count = draft_player_count(game)
+                    if len(game["players"]) != player_count:
+                        raise ApiError(409, "This Draft format requires exactly {} players.".format(player_count))
+                    if any(not player["ready"] for player in game["players"]):
+                        raise ApiError(409, "Every player must join before Draft starts.")
+                    if game["draft_format"] == "winston":
+                        cards = data.get("winston_cards")
+                        if not isinstance(cards, list) or len(cards) != 90 or any(not valid_draft_card(card) for card in cards):
+                            raise ApiError(400, "Winston Draft requires 90 valid cards from six booster packs.")
+                        stack = list(cards)
+                        game["draft"] = {
+                            "stack": stack,
+                            "piles": [[stack.pop()] for _ in range(3)],
+                            "turn": 0,
+                            "pile_index": 0,
+                            "pick_number": 1,
+                            "pools": [[] for _ in range(player_count)],
+                        }
+                    else:
+                        rounds = data.get("packs")
+                        if not isinstance(rounds, list) or len(rounds) != 3:
+                            raise ApiError(400, "Draft requires three rounds of booster packs.")
+                        validated_rounds = []
+                        for pack_round in rounds:
+                            if not isinstance(pack_round, list) or len(pack_round) != player_count:
+                                raise ApiError(400, "Each Draft round must contain {} packs.".format(player_count))
+                            validated_packs = []
+                            for pack in pack_round:
+                                if not isinstance(pack, list) or len(pack) != 15:
+                                    raise ApiError(400, "Each generated Draft pack must contain 15 cards.")
+                                if any(not valid_draft_card(card) for card in pack):
+                                    raise ApiError(400, "A Draft pack contains invalid card data.")
+                                validated_packs.append(list(pack))
+                            validated_rounds.append(validated_packs)
+                        game["draft"] = {
+                            "round_packs": validated_rounds,
+                            "current_packs": [list(pack) for pack in validated_rounds[0]],
+                            "round_index": 0,
+                            "pick_number": 1,
+                            "picked": set(),
+                            "pools": [[] for _ in range(player_count)],
+                        }
+                    game["started"] = True
+                    game["phase"] = "draft"
+                    game["host_seen"] = time.time()
+                    add_activity(game, "Host", "draft_started")
+                    self.send_json(200, {"started": True, "phase": game["phase"]})
+            elif path == "/api/draft/pick":
+                with LOCK:
+                    game, player = self.require_player(str(data.get("player_token", "")))
+                    if game["game_mode"] != "draft" or game["phase"] != "draft" or not game.get("draft"):
+                        raise ApiError(409, "There is no active Draft pick.")
+                    draft = game["draft"]
+                    seat_index = player["seat"] - 1
+                    if game["draft_format"] == "winston":
+                        if seat_index != draft["turn"]:
+                            raise ApiError(409, "It is not your Winston Draft turn.")
+                        try:
+                            pile_index = int(data.get("pile_index", -1))
+                        except (TypeError, ValueError):
+                            pile_index = -1
+                        if pile_index != draft["pile_index"] or pile_index not in range(3):
+                            raise ApiError(409, "The Winston Draft pile has changed.")
+                        pile = draft["piles"][pile_index]
+                        action = str(data.get("action", ""))
+                        turn_complete = False
+                        if action == "take":
+                            if not pile:
+                                raise ApiError(400, "That Winston Draft pile is empty.")
+                            draft["pools"][seat_index].extend(pile)
+                            pile.clear()
+                            if draft["stack"]:
+                                pile.append(draft["stack"].pop())
+                            draft["turn"] = 1 - draft["turn"]
+                            draft["pile_index"] = 0
+                            turn_complete = True
+                        elif action == "pass":
+                            if not draft["stack"] and pile:
+                                raise ApiError(400, "The stack is empty; take this pile to continue.")
+                            if draft["stack"]:
+                                pile.append(draft["stack"].pop())
+                            draft["pile_index"] += 1
+                            if draft["pile_index"] == 3:
+                                if draft["stack"]:
+                                    draft["pools"][seat_index].append(draft["stack"].pop())
+                                draft["turn"] = 1 - draft["turn"]
+                                draft["pile_index"] = 0
+                                turn_complete = True
+                        else:
+                            raise ApiError(400, "Choose whether to take or pass the current Winston Draft pile.")
+                        if not draft["stack"] and all(not pile_cards for pile_cards in draft["piles"]):
+                            game["phase"] = "deck_build"
+                            for draft_player in game["players"]:
+                                draft_player["ready"] = False
+                        if turn_complete:
+                            draft["pick_number"] += 1
+                        add_activity(game, player["name"], "draft_pick")
+                        self.send_json(200, {
+                            "accepted": True,
+                            "phase": game["phase"],
+                            "pick_number": draft["pick_number"],
+                        })
+                        return
+                    if seat_index in draft["picked"]:
+                        raise ApiError(409, "Your pick was submitted; wait for the other players.")
+                    pack = draft["current_packs"][seat_index]
+                    if game["draft_format"] == "pick_two":
+                        indices = data.get("card_indices")
+                        expected = min(2, len(pack))
+                        if not isinstance(indices, list) or len(indices) != expected:
+                            raise ApiError(400, "Choose two cards, or all remaining cards if fewer than two.")
+                        if any(isinstance(index, bool) or not isinstance(index, int) for index in indices):
+                            raise ApiError(400, "Pick-Two selections must be valid pack positions.")
+                        if len(set(indices)) != len(indices) or any(index < 0 or index >= len(pack) for index in indices):
+                            raise ApiError(400, "A selected card is not in your current pack.")
+                    else:
+                        try:
+                            card_index = int(data.get("card_index", -1))
+                        except (TypeError, ValueError):
+                            card_index = -1
+                        indices = [card_index]
+                        if card_index < 0 or card_index >= len(pack):
+                            raise ApiError(400, "Choose a card from your current pack.")
+                    selected_cards = [pack[index] for index in sorted(indices)]
+                    for index in sorted(indices, reverse=True):
+                        del pack[index]
+                    draft["pools"][seat_index].extend(selected_cards)
+                    draft["picked"].add(seat_index)
+                    if selected_cards:
+                        add_activity(
+                            game,
+                            player["name"],
+                            "draft_pick_two" if game["draft_format"] == "pick_two" and len(selected_cards) == 2 else "draft_pick",
+                        )
+                    player_count = draft_player_count(game)
+                    if len(draft["picked"]) == player_count:
+                        draft["picked"].clear()
+                        if all(not current_pack for current_pack in draft["current_packs"]):
+                            next_round = draft["round_index"] + 1
+                            if next_round == 3:
+                                game["phase"] = "deck_build"
+                                for draft_player in game["players"]:
+                                    draft_player["ready"] = False
+                            else:
+                                draft["round_index"] = next_round
+                                draft["pick_number"] = 1
+                                draft["current_packs"] = [
+                                    list(pack) for pack in draft["round_packs"][next_round]
+                                ]
+                        else:
+                            direction = 1 if draft["round_index"] in (0, 2) else -1
+                            packs = draft["current_packs"]
+                            draft["current_packs"] = [
+                                packs[(seat_index - direction) % player_count]
+                                for seat_index in range(player_count)
+                            ]
+                            draft["pick_number"] += 1
+                    self.send_json(200, {
+                        "accepted": True,
+                        "phase": game["phase"],
+                        "pick_number": draft["pick_number"],
+                    })
+            elif path == "/api/draft/build":
+                with LOCK:
+                    game, player = self.require_player(str(data.get("player_token", "")))
+                    if game["game_mode"] != "draft" or game["phase"] != "deck_build" or not game.get("draft"):
+                        raise ApiError(409, "Draft deck building is not open.")
+                    selected = data.get("selected")
+                    basics = data.get("basics")
+                    if not isinstance(selected, list) or not isinstance(basics, dict):
+                        raise ApiError(400, "Submit selected draft cards and basic land counts.")
+                    pool = game["draft"]["pools"][player["seat"] - 1]
+                    if any(isinstance(index, bool) or not isinstance(index, int) for index in selected):
+                        raise ApiError(400, "Draft card selections must be valid pool positions.")
+                    if len(set(selected)) != len(selected) or any(index < 0 or index >= len(pool) for index in selected):
+                        raise ApiError(400, "A selected card is not in your draft pool.")
+                    allowed_basics = ("Plains", "Island", "Swamp", "Mountain", "Forest")
+                    land_counts = {}
+                    for land in allowed_basics:
+                        count = basics.get(land, 0)
+                        if isinstance(count, bool) or not isinstance(count, int) or count < 0 or count > 1000:
+                            raise ApiError(400, "Basic land counts must be non-negative whole numbers.")
+                        land_counts[land] = count
+                    deck_count = len(selected) + sum(land_counts.values())
+                    if deck_count < 40 or deck_count > 1000:
+                        raise ApiError(400, "A Draft deck must contain at least 40 cards.")
+                    player["draft_build"] = {"selected": selected, "basics": land_counts}
+                    player["deck_count"] = deck_count
+                    player["ready"] = True
+                    self.send_json(200, {"ready": True, "deck_count": deck_count})
             elif path == "/api/start":
                 with LOCK:
                     game = self.require_host(str(data.get("host_token", "")))
-                    if not game["players"]:
+                    if game["game_mode"] == "draft":
+                        if game["phase"] != "deck_build" or not game.get("draft"):
+                            raise ApiError(409, "Start the Draft and finish deck building first.")
+                        if any(not player["ready"] or player["deck_count"] < 40 for player in game["players"]):
+                            raise ApiError(409, "Every player must submit a Draft deck of at least 40 cards.")
+                        game["started"] = True
+                        game["phase"] = "playing"
+                        game["host_seen"] = time.time()
+                        self.send_json(200, {"started": True, "phase": game["phase"]})
+                        return
+                    if game["phase"] != "lobby" or not game["players"]:
                         raise ApiError(409, "At least one player must join before starting.")
                     if game["ended"]:
                         raise ApiError(409, "This lobby has ended.")
                     if any(not player["ready"] for player in game["players"]):
                         raise ApiError(409, "Every player must choose a deck before starting.")
                     game["started"] = True
+                    game["phase"] = "playing"
                     game["host_seen"] = time.time()
-                    self.send_json(200, {"started": True})
+                    self.send_json(200, {"started": True, "phase": game["phase"]})
             elif path == "/api/new-game":
                 with LOCK:
                     game = self.require_host(str(data.get("host_token", "")))
                     if not game["started"] or game["ended"]:
                         raise ApiError(409, "There is no active game to restart.")
+                    if game["game_mode"] == "draft" and not game.get("draft"):
+                        raise ApiError(409, "The completed Draft pool is unavailable for deck rebuilding.")
                     game["started"] = False
                     game["round"] += 1
+                    game["phase"] = "deck_build" if game["game_mode"] == "draft" else "lobby"
+                    if game["game_mode"] != "draft":
+                        game["draft"] = None
                     for player in game["players"]:
-                        player["ready"] = False
+                        if game["game_mode"] == "draft":
+                            player["ready"] = False
+                            player["deck_count"] = 0
+                        else:
+                            player["ready"] = False
+                            player["draft_build"] = None
                     game["host_seen"] = time.time()
                     add_activity(game, "Host", "new_game")
                     self.send_json(200, {"started": False, "round": game["round"]})
             elif path == "/api/ready":
                 with LOCK:
                     game, player = self.require_player(str(data.get("player_token", "")))
-                    if game["started"] or game["ended"]:
+                    if game["started"] or game["ended"] or game["game_mode"] == "draft":
                         raise ApiError(409, "The lobby is not accepting deck changes.")
                     try:
                         round_number = int(data.get("round", 0))
@@ -349,12 +665,12 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/action":
                 with LOCK:
                     game, player = self.require_player(str(data.get("player_token", "")))
-                    if not game["started"] or game["ended"]:
+                    if game["phase"] != "playing" or game["ended"]:
                         raise ApiError(409, "The game is not active.")
                     if time.time() - game["host_seen"] >= 10:
                         raise ApiError(503, "The printer host is offline.")
                     action = str(data.get("action", ""))
-                    if action not in ("draw", "tutor_print", "tutor_place", "shuffle", "reset"):
+                    if action not in ("draw", "tutor_print", "token_print", "tutor_place", "return", "undo", "shuffle", "reset"):
                         raise ApiError(400, "Unknown player action.")
                     event = {
                         "action": action,
@@ -362,20 +678,21 @@ class Handler(BaseHTTPRequestHandler):
                         "player_name": player["name"],
                         "created_at": time.time(),
                     }
-                    if action in ("draw", "tutor_print"):
+                    if action in ("draw", "tutor_print", "token_print"):
                         card = data.get("card")
                         if not isinstance(card, dict) or not isinstance(card.get("faces"), list):
                             raise ApiError(400, "Print action is missing card data.")
                         event["card"] = card
-                    elif action == "tutor_place":
+                    elif action in ("tutor_place", "return"):
                         try:
                             position = int(data.get("position", 0))
                         except (TypeError, ValueError):
                             position = 0
                         if position < 1:
                             raise ApiError(400, "Library position must be at least one.")
-                        event["card_name"] = str(data.get("card_name", ""))[:200]
                         event["position"] = position
+                        if action == "tutor_place":
+                            event["card_name"] = str(data.get("card_name", ""))[:200]
                     if len(game["events"]) >= 1000:
                         raise ApiError(503, "The host event queue is full.")
                     game["events"].append(event)
@@ -386,6 +703,7 @@ class Handler(BaseHTTPRequestHandler):
                     game = self.require_host(str(data.get("host_token", "")))
                     game["ended"] = True
                     game["started"] = False
+                    game["phase"] = "ended"
                     game["ended_at"] = time.time()
                     self.send_json(200, {"ended": True})
             else:

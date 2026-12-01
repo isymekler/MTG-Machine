@@ -19,17 +19,45 @@ small,.muted{color:#666}
 #log{font:11px monospace;max-height:120px;overflow:auto;white-space:pre-wrap;background:#111;color:#9f9;padding:6px;border-radius:6px}
 .activity-feed{max-height:220px;overflow:auto;padding-left:28px;margin:6px 0}
 .activity-feed li{padding:3px 0;border-bottom:1px solid #eee}
-#paper{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-.slip{font:13px/1.25 "Courier New",monospace;background:#fffef8;border:1px solid #ccc;width:calc(32ch + 20px);padding:8px 10px;white-space:pre}
+#paper{display:flex;flex-direction:column;gap:12px;align-items:flex-start;max-width:100%;overflow-x:auto}
+.slip{font:13px/1.25 "Courier New",monospace;background:#fffef8;border:1px solid #ccc;width:calc(32ch + 20px);flex:0 0 calc(32ch + 20px);padding:8px 10px;white-space:pre}
 .slip img{display:block;width:100%;height:auto}
-.art-pair{display:flex;gap:6px;align-items:flex-start}
-.art-pair figure{flex:1;min-width:0;margin:0}
-.art-pair figcaption{font:10px/1.2 system-ui,sans-serif;text-align:center;color:#666;margin-bottom:2px}
-#tutorDialog{width:min(520px,calc(100% - 24px));border:1px solid #aaa;border-radius:8px;padding:16px}
-#tutorDialog::backdrop{background:rgba(0,0,0,.4)}
-#tutorDialog label{display:block;margin:10px 0 4px}
-#tutorDialog input{font:inherit;padding:6px;width:100%}
+.print-preview-row{display:flex;align-items:flex-start;gap:12px;flex-wrap:nowrap;width:100%}
+.original-art-panel{width:250px;flex:0 1 250px;min-width:125px;padding:8px;background:#fff;border:1px solid #ddd;border-radius:6px}
+.original-art-panel figure{margin:0 0 10px}
+.original-art-panel figure:last-child{margin-bottom:0}
+.original-art-panel figcaption{font:12px/1.3 system-ui,sans-serif;color:#666;margin-bottom:4px}
+.original-art-panel img{display:block;width:100%;height:auto}
+@media(max-width:440px){
+  .print-preview-row{flex-wrap:wrap}
+  .original-art-panel{width:min(250px,100%);flex:initial;min-width:0}
+}
+#tutorDialog,#manipulateDialog,#returnDialog,#tokenDialog,#printingDialog{width:min(520px,calc(100% - 24px));border:1px solid #aaa;border-radius:8px;padding:16px}
+#tutorDialog::backdrop,#manipulateDialog::backdrop,#returnDialog::backdrop,#tokenDialog::backdrop,#printingDialog::backdrop{background:rgba(0,0,0,.4)}
+#tutorDialog label,#returnDialog label,#tokenDialog label{display:block;margin:10px 0 4px}
+#tutorDialog input,#returnDialog input,#returnDialog select,#tokenDialog input,#tokenResults{font:inherit;padding:6px;width:100%}
+#tokenResults{margin-top:8px;max-height:220px}
 .tutor-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.manipulate-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.draft-pack{display:grid;gap:8px}
+.draft-card{width:100%;margin:0;text-align:left;background:#fff;padding:10px}
+.draft-card.selected{border:2px solid #2459a6;background:#eef4ff}
+.draft-card strong,.draft-card span{display:block}
+.draft-card span{font-size:13px;color:#555;margin-top:4px}
+.draft-pool{display:grid;gap:4px;max-height:50vh;overflow:auto;margin:10px 0}
+.draft-card-entry{display:grid;gap:8px;padding:8px;background:#fafafa;border:1px solid #ddd;border-radius:6px}
+.draft-card-entry h3{margin:0;font-size:15px}
+.draft-card-entry-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.draft-card-decisions{display:flex;flex-wrap:wrap;gap:6px}
+.draft-card-decisions button[aria-pressed="true"]{font-weight:700;border-width:2px}
+.draft-card-decisions button[data-decision="confirmed"][aria-pressed="true"]{border-color:#26733a;background:#e8f5eb}
+.draft-card-decisions button[data-decision="considered"][aria-pressed="true"]{border-color:#9b7411;background:#fff7d6}
+.draft-card-decisions button[data-decision="rejected"][aria-pressed="true"]{border-color:#9c3434;background:#fdeaea}
+.draft-devotion{padding:8px;background:#f4f6fb;border:1px solid #dfe4ef;border-radius:6px}
+.basic-land-inputs{display:flex;flex-wrap:wrap;gap:8px}
+.basic-land-inputs label{display:flex;align-items:center;gap:4px}
+.basic-land-inputs input{width:70px}
+#printingOptions{font:inherit;padding:6px;width:100%}
 </style>
 </head>
 <body>
@@ -45,7 +73,7 @@ small,.muted{color:#666}
     <div>
       Queue: <b id="qcount">0</b> job(s)
       <button id="pause">Pause</button><button id="clearq">Clear queue</button>
-      <label><input type="checkbox" id="artmode"> art mode (include grayscale art)</label>
+      <label><input type="checkbox" id="artmode" checked> art mode (include grayscale art)</label>
     </div>
     <div id="log"></div>
   </section>
@@ -53,9 +81,29 @@ small,.muted{color:#666}
   <section>
     <h2>Game lobby</h2>
     <p id="hostHelp" class="muted"></p>
+    <div id="hostSetup">
+      <label for="hostGameMode">Game mode</label>
+      <select id="hostGameMode">
+        <option value="regular">Regular</option>
+        <option value="commander">Commander</option>
+        <option value="draft">Draft</option>
+        <option value="winston">Winston Draft (2 players)</option>
+        <option value="pick_two">Pick-Two Draft (4 players)</option>
+      </select>
+      <div id="hostDraftSetField" hidden>
+        <label for="hostDraftSet">Draft set code</label>
+        <input id="hostDraftSet" type="text" maxlength="8" placeholder="For example: MKM">
+        <small>Draft uses Scryfall-generated approximate packs, not official booster collation.</small>
+      </div>
+    </div>
+    <label for="betaTestSet">Beta test set code</label>
+    <input id="betaTestSet" type="text" maxlength="8" placeholder="For example: MKM">
+    <button id="betaTestDeckBuilder">Beta test deck builder</button>
+    <span id="betaTestStatus" class="muted" role="status"></span>
     <button id="hostCreate">Create lobby</button>
     <div id="hostLobbyDetails" hidden>
       <p>Game code: <b id="hostCode"></b></p>
+      <p id="hostModeSummary" class="muted"></p>
       <label for="joinLink">Player join link</label>
       <input id="joinLink" type="text" readonly>
       <button id="copyJoinLink">Copy link</button>
@@ -73,7 +121,7 @@ small,.muted{color:#666}
   </section>
 
   <section>
-    <h2>Preview paper <small>(newest on top; what the printer receives)</small></h2>
+    <h2>Preview paper <small>(newest on top; side artwork is reference only)</small></h2>
     <div id="paper"></div>
   </section>
 </div>
@@ -82,10 +130,20 @@ small,.muted{color:#666}
   <section id="playerJoin">
     <h2 id="playerJoinHeading">Join game</h2>
     <p id="playerJoinCode" class="muted"></p>
+    <p id="playerGameMode" class="muted"></p>
     <label for="playerName">Player name</label>
     <input id="playerName" type="text" maxlength="40" placeholder="Your name">
-    <label for="playerDeck">Decklist</label>
-    <textarea id="playerDeck" placeholder="1 Sol Ring&#10;1 Command Tower&#10;..."></textarea>
+    <div id="playerDeckFields">
+      <div id="commanderFields" hidden>
+        <label for="playerCommander">Commander (included in the 100-card decklist)</label>
+        <input id="playerCommander" type="text" placeholder="Commander card name">
+        <label for="playerPartnerCommander">Partner commander (optional)</label>
+        <input id="playerPartnerCommander" type="text" placeholder="Second commander card name">
+        <small>Include all cards, including commander(s), in the decklist. Each line should include its quantity.</small>
+      </div>
+      <label for="playerDeck">Decklist</label>
+      <textarea id="playerDeck" placeholder="1 Sol Ring&#10;1 Command Tower&#10;..."></textarea>
+    </div>
     <button id="playerJoinButton">Load deck and join</button>
     <button id="playerDeckCancel" hidden>Back</button>
     <span id="playerJoinStatus" class="muted" role="status"></span>
@@ -93,6 +151,7 @@ small,.muted{color:#666}
   <section id="playerWaiting" hidden>
     <h2>Waiting for the host</h2>
     <p id="waitingStatus" class="muted">Your deck is ready. The host will start the game.</p>
+    <button id="exportDraftDeckWaiting" hidden>Export drafted decklist</button>
     <div id="playerRematchOptions" hidden>
       <p>The host is preparing a new game in this lobby. Choose your deck:</p>
       <button id="playerSameDeck">Use the same deck</button>
@@ -102,19 +161,77 @@ small,.muted{color:#666}
   <section id="playerGame" hidden>
     <h2 id="playerHeading"></h2>
     <p>Library: <b id="playerLibraryCount">0</b> card(s)</p>
+    <label><input id="choosePrinting" type="checkbox"> Choose a printing on each Draw</label>
     <div class="player-actions">
-      <button id="playerDraw">Draw (print next)</button>
-      <button id="playerTutor">Tutor</button>
-      <button id="playerShuffle">Shuffle library</button>
-      <button id="playerReset">Reset deck</button>
+      <button id="playerDraw">Draw</button>
+      <button id="playerManipulate">Manipulate Deck</button>
+      <button id="playerPrintToken">Print Token</button>
     </div>
     <p id="playerStatus" class="muted" role="status"></p>
+  </section>
+  <section id="playerDraft" hidden>
+    <h2>Draft</h2>
+    <p id="draftStatus" class="muted" role="status"></p>
+    <div id="draftPack" class="draft-pack"></div>
+    <button id="submitPickTwo" hidden disabled>Pick selected cards</button>
+  </section>
+  <section id="playerDeckBuild" hidden>
+    <h2>Build your Draft deck</h2>
+    <div id="betaTesterBanner" class="draft-devotion" hidden>
+      Beta tester mode: this is a simulated draft pool. No lobby is created and submitting only tests the builder.
+      <button id="exitBetaTester">Exit beta test</button>
+    </div>
+    <p class="muted">Cards start confirmed. Confirmed cards enter your deck; considered and rejected cards stay out unless you change their status. Add basic lands by color and submit at least 40 cards.</p>
+    <p id="draftBuildCount" class="muted"></p>
+    <p id="draftDevotion" class="draft-devotion" aria-live="polite"></p>
+    <div id="draftPool" class="draft-pool"></div>
+    <fieldset>
+      <legend>Basic lands</legend>
+      <div class="basic-land-inputs">
+        <label>Plains <input type="number" min="0" max="1000" value="0" data-basic="Plains"></label>
+        <label>Island <input type="number" min="0" max="1000" value="0" data-basic="Island"></label>
+        <label>Swamp <input type="number" min="0" max="1000" value="0" data-basic="Swamp"></label>
+        <label>Mountain <input type="number" min="0" max="1000" value="0" data-basic="Mountain"></label>
+        <label>Forest <input type="number" min="0" max="1000" value="0" data-basic="Forest"></label>
+      </div>
+    </fieldset>
+    <button id="submitDraftDeck">Submit deck (40+ cards)</button>
+    <button id="exportDraftDeckBuild">Export decklist</button>
+    <p id="draftBuildStatus" class="muted" role="status"></p>
   </section>
   <section id="playerActivitySection" hidden>
     <h2>Action feed</h2>
     <ol id="playerActivityFeed" class="activity-feed" aria-live="polite"></ol>
   </section>
 </div>
+
+<dialog id="manipulateDialog">
+  <h2>Manipulate Deck</h2>
+  <p class="muted">Choose a library action.</p>
+  <div class="manipulate-actions">
+    <button id="openTutor" type="button">Tutor</button>
+    <button id="openReturn" type="button">Return card to library</button>
+    <button id="playerUndo" type="button">Undo last action</button>
+    <button id="playerShuffle" type="button">Shuffle</button>
+  </div>
+  <div class="tutor-actions">
+    <button id="closeManipulate" type="button">Close</button>
+  </div>
+</dialog>
+
+<dialog id="tokenDialog">
+  <h2>Print token</h2>
+  <p class="muted">Search for a paper token, choose its artwork, then send it to the printer.</p>
+  <label for="tokenSearch">Token name</label>
+  <input id="tokenSearch" type="text" placeholder="For example: Treasure or Goblin">
+  <button id="searchTokens" type="button">Search tokens</button>
+  <select id="tokenResults" size="7" aria-label="Token search results"></select>
+  <p id="tokenStatus" class="muted" role="status"></p>
+  <div class="tutor-actions">
+    <button id="printSelectedToken" type="button" disabled>Print selected token</button>
+    <button id="closeToken" type="button">Close</button>
+  </div>
+</dialog>
 
 <dialog id="tutorDialog">
   <h2 id="tutorTitle">Tutor a card</h2>
@@ -137,6 +254,32 @@ small,.muted{color:#666}
   </div>
   <div class="tutor-actions">
     <button id="tutorClose" type="button">Close</button>
+  </div>
+</dialog>
+
+<dialog id="returnDialog">
+  <h2>Return card to library</h2>
+  <p class="muted">Choose a card you have drawn, then choose its position from the top of your library.</p>
+  <label for="returnCard">Card</label>
+  <select id="returnCard"></select>
+  <label for="returnPosition">Position in library (1 = top)</label>
+  <input id="returnPosition" type="number" min="1" step="1" value="1">
+  <p id="returnStatus" class="muted" role="status"></p>
+  <div class="tutor-actions">
+    <button id="confirmReturn" type="button">Return to library</button>
+    <button id="closeReturn" type="button">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="printingDialog">
+  <h2>Choose a printing</h2>
+  <p id="printingCardName" class="muted"></p>
+  <label for="printingOptions">Set and collector number (oldest first)</label>
+  <select id="printingOptions" size="8"></select>
+  <p id="printingStatus" class="muted" role="status"></p>
+  <div class="tutor-actions">
+    <button id="confirmPrinting">Draw selected printing</button>
+    <button id="cancelPrinting">Cancel</button>
   </div>
 </dialog>
 
@@ -223,11 +366,44 @@ const transports = {
     ready: () => true,
     async connect(){},
     async send(rc){
-      const d = document.createElement('div'); d.className = 'slip';
-      d.innerHTML = rc.items.map(i => i.image
-        ? `<div class="art-pair"><figure><figcaption>Original</figcaption><img src="${esc(i.original)}" alt="Original card art"></figure><figure><figcaption>Print preview</figcaption><img src="${i.image}" alt="Grayscale thermal print preview"></figure></div>`
-        : `<div style="text-align:${{l:'left',c:'center',r:'right'}[i.al]};font-weight:${i.bd?700:400};${i.tl?'line-height:2.4;':''}">${esc(i.s)||'&nbsp;'}</div>`).join('');
-      $('paper').prepend(d);
+      const row = document.createElement('div');
+      row.className = 'print-preview-row';
+      const slip = document.createElement('div');
+      slip.className = 'slip';
+      const originals = [];
+      for (const item of rc.items){
+        if (item.image){
+          const image = document.createElement('img');
+          image.src = item.image;
+          image.alt = 'Grayscale thermal print preview';
+          slip.appendChild(image);
+          if (item.original) originals.push(item.original);
+          continue;
+        }
+        const line = document.createElement('div');
+        line.style.textAlign = {l:'left',c:'center',r:'right'}[item.al];
+        line.style.fontWeight = item.bd ? '700' : '400';
+        if (item.tl) line.style.lineHeight = '2.4';
+        line.textContent = item.s || '\u00a0';
+        slip.appendChild(line);
+      }
+      row.appendChild(slip);
+      if (originals.length){
+        const panel = document.createElement('aside');
+        panel.className = 'original-art-panel';
+        for (const [index, url] of originals.entries()){
+          const figure = document.createElement('figure');
+          const caption = document.createElement('figcaption');
+          const image = document.createElement('img');
+          caption.textContent = originals.length > 1 ? `Original art — face ${index + 1}` : 'Original art';
+          image.src = url;
+          image.alt = caption.textContent;
+          figure.append(caption, image);
+          panel.appendChild(figure);
+        }
+        row.appendChild(panel);
+      }
+      $('paper').prepend(row);
     }
   },
   ble: {
@@ -298,19 +474,6 @@ function cardReceipt(card, who, art = []){
   r.rule('.').text(who).feed(3);
   return r.build();
 }
-function testReceipt(){
-  const r = new Receipt();
-  r.align('c').bold(true).text('PRINTER TEST').bold(false).align('l').rule();
-  r.text('12345678901234567890123456789012');
-  r.text('^ should be exactly one full line (32 cols)');
-  r.bold(true).text('Bold text').bold(false);
-  r.tall(true).text('Tall text').tall(false);
-  r.align('r').text('Right').align('c').text('Center').align('l');
-  r.text('Symbols: {2}{G}{G} \u2014 \u2019 caf\u00e9');
-  r.rule().feed(3);
-  return r.build();
-}
-
 /* ---- Decklist parsing (Moxfield / Archidekt text exports) ---- */
 function parseDecklist(t){
   const out = [];
@@ -318,15 +481,22 @@ function parseDecklist(t){
     line = line.trim();
     if (/^(sideboard|maybeboard)/i.test(line)) break;
     const m = line.match(/^(\d+)x?\s+(.+)$/i); if (!m) continue;
-    const name = m[2].replace(/\s*\[[^\]]*\]\s*$/,'')
-                     .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+\S+)?(\s+\*\w+\*)?$/,'').trim();
-    out.push({qty:+m[1], name});
+    let raw = m[2].replace(/\s+\*\w+\*\s*$/, '').trim();
+    let version = raw.match(/^(.*?)\s+\(([A-Za-z0-9]{2,8})\)(?:\s+([A-Za-z0-9]+))?$/);
+    if (!version) version = raw.match(/^(.*?)\s+\[([A-Za-z0-9]{2,8})\](?:\s+([A-Za-z0-9]+))?$/);
+    const name = (version ? version[1] : raw).trim();
+    out.push({
+      qty:+m[1],
+      name,
+      set_code:version ? version[2].toLowerCase() : '',
+      collector_number:version && version[3] ? version[3] : ''
+    });
   }
   return out;
 }
 
-/* ---- Scryfall (batch endpoint: 75 cards per request, ~100ms apart) ---- */
-const CK = 'mtg-cache-v3';
+/* ---- Scryfall card lookups and printing selection ---- */
+const CK = 'mtg-cache-v5';
 const imageUrls = x => {
   const images = x && x.image_uris;
   return images ? [...new Set([images.art_crop, images.normal, images.large, images.small].filter(Boolean))] : [];
@@ -334,7 +504,7 @@ const imageUrls = x => {
 const face = (x, fallbackUrls = []) => {
   const urls = [...new Set([...imageUrls(x), ...fallbackUrls])];
   return {name:x.name, mana_cost:x.mana_cost||'', type_line:x.type_line||'', oracle_text:x.oracle_text||'',
-          image_url:urls[0] || '', image_urls:urls,
+          flavor_text:x.flavor_text||'', image_url:urls[0] || '', image_urls:urls,
           power:x.power, toughness:x.toughness, loyalty:x.loyalty, defense:x.defense};
 };
 const trim = c => {
@@ -345,47 +515,176 @@ const trim = c => {
     for (const f of cardFaces) fallbackUrls.push(...imageUrls(f));
   }
   const sharedArt = cardFaces.length > 1 && fallbackUrls.length > 0 && cardFaces.every(f => !imageUrls(f).length);
-  return {name:c.name, shared_art:sharedArt, faces:textFaces.map((f, i) => face(f, i === 0 ? fallbackUrls : []))};
+  return {
+    name:c.name,
+    id:c.id || '',
+    oracle_id:c.oracle_id || '',
+    set:c.set || '',
+    set_name:c.set_name || '',
+    collector_number:c.collector_number || '',
+    released_at:c.released_at || '',
+    rarity:c.rarity || '',
+    shared_art:sharedArt,
+    legalities:c.legalities || {},
+    keywords:c.keywords || [],
+    color_identity:c.color_identity || [],
+    faces:textFaces.map((f, i) => face(f, i === 0 ? fallbackUrls : []))
+  };
 };
 const loadStatus = message => {
   const target = $('lstat') || $('playerJoinStatus');
   if (target) target.textContent = message;
 };
-async function fetchCards(names){
+const cardLookupKey = entry => entry.set_code
+  ? `print:${entry.set_code}:${entry.collector_number || entry.name.toLocaleLowerCase()}`
+  : `name:${entry.name.toLocaleLowerCase()}`;
+const printingCache = new Map();
+const oldestPrintingCache = new Map();
+function scryfallNameQuery(name){
+  return `game:paper name:"${name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+function printingSearchUrl(name){
+  return 'https://api.scryfall.com/cards/search?q=' + encodeURIComponent(scryfallNameQuery(name)) +
+    '&order=released&dir=asc&unique=prints';
+}
+async function fetchOldestPrinting(name){
+  const key = name.toLocaleLowerCase();
+  if (oldestPrintingCache.has(key)) return oldestPrintingCache.get(key);
+  const response = await fetch(printingSearchUrl(name));
+  if (response.status === 404){
+    oldestPrintingCache.set(key, null);
+    return null;
+  }
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
+  const card = payload.data.length ? trim(payload.data[0]) : null;
+  oldestPrintingCache.set(key, card);
+  return card;
+}
+async function fetchPrintings(name){
+  const key = name.toLocaleLowerCase();
+  if (printingCache.has(key)) return printingCache.get(key);
+  let url = printingSearchUrl(name);
+  const cards = [];
+  while (url){
+    const response = await fetch(url);
+    if (response.status === 404){
+      printingCache.set(key, []);
+      return [];
+    }
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
+    const pageCards = payload.data.map(trim);
+    if (!cards.length && pageCards.length) oldestPrintingCache.set(key, pageCards[0]);
+    cards.push(...pageCards);
+    url = payload.has_more ? payload.next_page : '';
+    if (url) await sleep(110);
+  }
+  printingCache.set(key, cards);
+  return cards;
+}
+async function fetchCards(entries){
   const cache = JSON.parse(localStorage.getItem(CK) || '{}');
-  const need = [...new Set(names)].filter(n => !cache[n.toLowerCase()]);
-  let batchOk = true;
-  try {
-  for (let i = 0; i < need.length; i += 75){
-    loadStatus(`Fetching ${i+1}-${Math.min(i+75,need.length)} of ${need.length}...`);
+  const unique = [...new Map(entries.map(entry => [cardLookupKey(entry), entry])).values()];
+  const exactNeed = unique.filter(entry => entry.set_code && !cache[cardLookupKey(entry)]);
+  const defaultNeed = unique.filter(entry => !entry.set_code && !cache[cardLookupKey(entry)]);
+  for (let i = 0; i < exactNeed.length; i += 75){
+    loadStatus(`Resolving printing ${i+1}-${Math.min(i+75,exactNeed.length)} of ${exactNeed.length}...`);
     const res = await fetch('https://api.scryfall.com/cards/collection', {
       method:'POST',
       headers:{'Content-Type':'application/json','Accept':'application/json;q=0.9,*/*;q=0.8'},
-      body: JSON.stringify({identifiers: need.slice(i,i+75).map(name => ({name}))})
+      body: JSON.stringify({identifiers: exactNeed.slice(i,i+75).map(entry => entry.collector_number
+        ? {set:entry.set_code, collector_number:entry.collector_number}
+        : {set:entry.set_code, name:entry.name})})
     });
     if (!res.ok) throw new Error('Scryfall error ' + res.status);
-    for (const c of (await res.json()).data){
-      const t = trim(c); cache[t.name.toLowerCase()] = t; cache[t.faces[0].name.toLowerCase()] = t;
+    const payload = await res.json();
+    for (const c of payload.data){
+      const t = trim(c);
+      const entry = exactNeed.slice(i,i+75).find(item => item.set_code === t.set &&
+        (item.collector_number ? item.collector_number === t.collector_number : item.name.toLocaleLowerCase() === t.name.toLocaleLowerCase()));
+      if (entry) cache[cardLookupKey(entry)] = t;
     }
     await sleep(120);
   }
-  } catch (e){
-    if (!(e instanceof TypeError)) throw e;
-    log('Batch request failed (' + e.message + '). Trying one card at a time...');
-    batchOk = false;
-  }
-  if (!batchOk){
-    const rest = need.filter(n => !cache[n.toLowerCase()]);
-    for (let k = 0; k < rest.length; k++){
-      loadStatus(`Fetching card ${k+1} of ${rest.length}...`);
-      const res = await fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(rest[k]));
-      if (res.ok){ const t = trim(await res.json()); cache[t.name.toLowerCase()] = t; cache[t.faces[0].name.toLowerCase()] = t; }
-      else if (res.status !== 404) throw new Error('Scryfall error ' + res.status);
-      await sleep(110);
-    }
+  for (let i = 0; i < defaultNeed.length; i++){
+    const entry = defaultNeed[i];
+    loadStatus(`Finding oldest paper printing ${i+1} of ${defaultNeed.length}...`);
+    const oldest = await fetchOldestPrinting(entry.name);
+    if (oldest) cache[cardLookupKey(entry)] = oldest;
+    await sleep(110);
   }
   try { localStorage.setItem(CK, JSON.stringify(cache)); } catch {}
-  return n => cache[n.toLowerCase()];
+  return entry => cache[cardLookupKey(entry)];
+}
+
+function commanderPairError(first, second){
+  const firstKeywords = new Set(first.keywords || []), secondKeywords = new Set(second.keywords || []);
+  const firstText = first.faces.map(f => f.oracle_text).join('\n');
+  const secondText = second.faces.map(f => f.oracle_text).join('\n');
+  const firstTypes = first.faces.map(f => f.type_line).join('\n');
+  const secondTypes = second.faces.map(f => f.type_line).join('\n');
+  const firstPartnerWith = firstText.match(/partner with ([^.\n]+)/i);
+  const secondPartnerWith = secondText.match(/partner with ([^.\n]+)/i);
+  const matchingPartnerWith = firstPartnerWith && secondPartnerWith &&
+    firstPartnerWith[1].trim().toLocaleLowerCase() === second.name.toLocaleLowerCase() &&
+    secondPartnerWith[1].trim().toLocaleLowerCase() === first.name.toLocaleLowerCase();
+  const partnerPair = firstKeywords.has('Partner') && secondKeywords.has('Partner');
+  const friendsForeverPair = firstKeywords.has('Friends forever') && secondKeywords.has('Friends forever');
+  const backgroundPair = (firstKeywords.has('Choose a Background') && /\bBackground\b/.test(secondTypes)) ||
+    (secondKeywords.has('Choose a Background') && /\bBackground\b/.test(firstTypes));
+  const doctorPair = (firstKeywords.has("Doctor's companion") && /\bDoctor\b/.test(secondTypes)) ||
+    (secondKeywords.has("Doctor's companion") && /\bDoctor\b/.test(firstTypes));
+  return partnerPair || friendsForeverPair || matchingPartnerWith || backgroundPair || doctorPair
+    ? ''
+    : `${first.name} and ${second.name} do not have a recognized Commander partner pairing.`;
+}
+function validateCommanderDeck(deck, commanderNames){
+  const errors = [];
+  if (deck.length !== 100) errors.push(`Commander decks must contain exactly 100 cards including commander(s); found ${deck.length}.`);
+  const commanders = commanderNames.map(name => deck.find(card => card.name.toLocaleLowerCase() === name.toLocaleLowerCase()));
+  if (commanderNames.length < 1 || commanderNames.length > 2) errors.push('Choose one commander or a legal pair of commanders.');
+  commanderNames.forEach((name, index) => {
+    if (!name) errors.push('Choose a commander.');
+    else if (!commanders[index]) errors.push(`${name} is not in this decklist.`);
+  });
+  if (commanders.length === 2 && commanders[0] && commanders[1]){
+    const pairError = commanderPairError(commanders[0], commanders[1]);
+    if (pairError) errors.push(pairError);
+  }
+  for (const commander of commanders.filter(Boolean)){
+    const types = commander.faces.map(f => f.type_line).join('\n');
+    const oracle = commander.faces.map(f => f.oracle_text).join('\n');
+    const isEligible = /legendary[^.\n]*\bcreature\b/i.test(types) ||
+      /\bcan be your commander\b/i.test(oracle) ||
+      (/\bLegendary\b/i.test(types) && /\bBackground\b/.test(types) && commanderNames.length === 2);
+    if (!isEligible) errors.push(`${commander.name} is not eligible to be a Commander.`);
+    if (commander.legalities.commander !== 'legal'){
+      errors.push(`${commander.name} is not Commander-legal in Scryfall (${commander.legalities.commander || 'unknown'}).`);
+    }
+  }
+  if (commanders.length && commanders.every(Boolean)){
+    const identity = new Set(commanders.flatMap(commander => commander.color_identity || []));
+    for (const card of deck){
+      const outsideIdentity = (card.color_identity || []).filter(color => !identity.has(color));
+      if (outsideIdentity.length) errors.push(`${card.name} has color identity outside the commander's identity.`);
+    }
+  }
+  const copies = new Map();
+  for (const card of deck){
+    const key = card.name.toLocaleLowerCase();
+    copies.set(key, (copies.get(key) || 0) + 1);
+  }
+  for (const [name, count] of copies){
+    if (count < 2) continue;
+    const card = deck.find(item => item.name.toLocaleLowerCase() === name);
+    const types = card.faces.map(f => f.type_line).join('\n');
+    const oracle = card.faces.map(f => f.oracle_text).join('\n');
+    if (!/\bBasic\b/i.test(types) && !/a deck can have any number of/i.test(oracle)){
+      errors.push(`${card.name} has ${count} copies; Commander decks are singleton except for basic lands and cards that allow multiple copies.`);
+    }
+  }
+  return errors;
 }
 
 /* ---- Game state ---- */
@@ -397,7 +696,15 @@ const gameCode = (params.get('game') || '').toUpperCase();
 let hostToken = '', playerToken = '', playerId = '', playerBusy = false;
 let hostPolling = false, playerPolling = false;
 let hostGameStarted = false, playerRound = 1, playerReady = false, rematchDeckFormOpen = false;
+let hostPhase = 'lobby', hostGameMode = 'regular', hostDraftFormat = 'booster', hostDraftSet = '';
+let playerGameMode = 'regular', playerDraftFormat = 'booster', lobbyInfo = null, playerChoosingVersion = false;
+let draftPool = [], draftCardDecisions = [], draftBuildRendered = false, currentDraftPackKey = '';
+let betaTesterMode = false;
+let selectedDraftIndices = new Set();
 let hostActivityCursor = 0, playerActivityCursor = 0;
+const draftPlayerCounts = {booster:8, winston:2, pick_two:4};
+const draftFormatNames = {booster:'Draft', winston:'Winston Draft', pick_two:'Pick-Two Draft'};
+const draftPlayerCount = format => draftPlayerCounts[format] || 8;
 const api = async (path, body) => {
   const options = {cache:'no-store'};
   if (body !== undefined){
@@ -519,27 +826,54 @@ async function loadCardArt(cardFace){
   }
   throw new Error('All image versions failed for ' + cardFace.name + ': ' + lastError.message);
 }
+async function cardArt(card){
+  if (!$('artmode').checked) return [];
+  return Promise.all(card.faces.map(async f => {
+    if (card.shared_art && !f.image_urls.length) return null;
+    try { return await loadCardArt(f); }
+    catch (e){ log('ART ERROR: ' + e.message + ' Printing this face without art.'); return null; }
+  }));
+}
 async function printCard(i, c){
-  let art = [];
-  if ($('artmode').checked){
-    art = await Promise.all(c.card.faces.map(async f => {
-      if (c.card.shared_art && !f.image_urls.length) return null;
-      try { return await loadCardArt(f); }
-      catch (e){ log('ART ERROR: ' + e.message + ' Printing this face without art.'); return null; }
-    }));
-  }
+  const art = await cardArt(c.card);
   enqueue(c.card.name, cardReceipt(c.card, who(i), art));
+}
+async function testRandomCard(){
+  const button = $('test');
+  button.disabled = true;
+  log('Looking up a random paper Magic card on Scryfall...');
+  try {
+    const response = await fetch('https://api.scryfall.com/cards/random?q=game%3Apaper');
+    if (!response.ok) throw new Error('Scryfall error ' + response.status);
+    const card = trim(await response.json());
+    const art = await cardArt(card);
+    enqueue('Test: ' + card.name, cardReceipt(card, 'TEST PRINT', art));
+    log('Queued random card test: ' + card.name);
+  } catch (e){
+    log('RANDOM CARD TEST ERROR: ' + e.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 const hostStorageKey = 'mtg-machine-host';
 const playerStorageKey = () => 'mtg-machine-player-' + gameCode;
 const clientStorageKey = () => 'mtg-machine-client-' + gameCode;
 let playerSeat = 0, remotePrintChain = Promise.resolve();
+let tokenSearchResults = [];
 
 function renderHostState(state){
   players = state.players.map(p => ({id:p.id, name:p.name, seat:p.seat, ready:p.ready}));
   hostGameStarted = state.started;
+  hostPhase = state.phase || (state.started ? 'playing' : 'lobby');
+  hostGameMode = state.game_mode || hostGameMode;
+  hostDraftFormat = state.draft_format || hostDraftFormat;
+  hostDraftSet = state.draft_set || hostDraftSet;
   $('hostCode').textContent = state.game_code;
   $('joinLink').value = state.join_url;
+  $('hostModeSummary').textContent = hostGameMode === 'draft'
+    ? `${draftFormatNames[hostDraftFormat]} — set ${hostDraftSet.toUpperCase()} (approximate Scryfall-generated packs)`
+    : hostGameMode === 'commander' ? 'Commander' : 'Regular';
+  $('hostSetup').hidden = true;
   $('hostCreate').hidden = true;
   $('hostLobbyDetails').hidden = false;
   $('hostActivitySection').hidden = false;
@@ -549,24 +883,51 @@ function renderHostState(state){
     const list = document.createElement('ul');
     for (const p of state.players){
       const item = document.createElement('li');
-      item.textContent = `Player ${p.seat}: ${p.name} (${p.deck_count} cards${state.started ? '' : p.ready ? ', ready' : ', choosing a deck'})`;
+      const progress = hostGameMode === 'draft'
+        ? hostPhase === 'deck_build' ? (p.ready ? `${p.deck_count}-card deck ready` : 'building deck')
+          : hostPhase === 'draft' ? 'drafting'
+            : hostPhase === 'playing' ? `${p.deck_count}-card deck` : 'ready to draft'
+        : `${p.deck_count} cards${state.started ? '' : p.ready ? ', ready' : ', choosing a deck'}`;
+      item.textContent = `Player ${p.seat}: ${p.name} (${progress})`;
       list.appendChild(item);
     }
     $('hostPlayers').appendChild(list);
   }
-  $('hostStart').disabled = !state.players.length || (!state.started && state.players.some(p => !p.ready));
-  $('hostStart').textContent = state.started ? 'Start new game' : 'Start game';
-  $('hostStatus').textContent = state.started ? 'Players can now manage their libraries.' :
-    !state.players.length ? 'Waiting for players to join.' :
-    state.players.some(p => !p.ready) ? 'Waiting for players to choose their deck.' : 'Players are ready.';
+  if (hostGameMode === 'draft'){
+    const requiredPlayers = draftPlayerCount(hostDraftFormat);
+    const allDecksReady = state.players.length === requiredPlayers && state.players.every(p => p.ready);
+    $('hostStart').disabled = hostPhase === 'draft' ||
+      (hostPhase === 'lobby' && (state.players.length !== requiredPlayers || state.players.some(p => !p.ready))) ||
+      (hostPhase === 'deck_build' && state.players.some(p => !p.ready));
+    $('hostStart').textContent = hostPhase === 'playing' ? 'Start new game'
+      : hostPhase === 'draft' ? 'Draft in progress'
+        : hostPhase === 'deck_build' ? allDecksReady ? 'Start game' : 'Waiting for decks'
+          : 'Start draft';
+    $('hostStatus').textContent = hostPhase === 'playing' ? 'Players can manage their libraries.'
+      : hostPhase === 'draft' ? 'Draft is in progress.'
+        : hostPhase === 'deck_build' ? allDecksReady ? 'All draft decks are ready.' : 'Waiting for all players to submit a 40+ card deck.'
+          : `${state.players.length}/${requiredPlayers} players ready for ${draftFormatNames[hostDraftFormat]}.`;
+  } else {
+    $('hostStart').disabled = !state.players.length || (!state.started && state.players.some(p => !p.ready));
+    $('hostStart').textContent = state.started ? 'Start new game' : 'Start game';
+    $('hostStatus').textContent = state.started ? 'Players can now manage their libraries.' :
+      !state.players.length ? 'Waiting for players to join.' :
+      state.players.some(p => !p.ready) ? 'Waiting for players to choose their deck.' : 'Players are ready.';
+  }
 }
 const activityDescriptions = {
   draw:'drew a card',
   tutor_print:'tutored and printed a card',
+  token_print:'printed a token',
   tutor_place:'reordered a card in their library',
+  return:'returned a card to their library',
+  undo:'undid their last deck action',
   shuffle:'shuffled their library',
   reset:'reset their deck',
-  new_game:'started a new game'
+  new_game:'started a new game',
+  draft_started:'started the draft',
+  draft_pick:'made a draft pick',
+  draft_pick_two:'picked two cards'
 };
 function appendActivity(containerId, items){
   const container = $(containerId);
@@ -581,11 +942,15 @@ function appendActivity(containerId, items){
 function handleHostEvent(event){
   const index = players.findIndex(p => p.id === event.player_id);
   if (index < 0){ log('ACTION ERROR: Player is not in the current lobby.'); return; }
-  if (event.action === 'draw' || event.action === 'tutor_print'){
+  if (event.action === 'draw' || event.action === 'tutor_print' || event.action === 'token_print'){
     remotePrintChain = remotePrintChain.then(() => printCard(index, {card:event.card}))
       .catch(e => log('PRINT ERROR: ' + e.message));
   } else if (event.action === 'tutor_place'){
     log(`${event.player_name} placed ${event.card_name} at library position ${event.position}.`);
+  } else if (event.action === 'return'){
+    log(`${event.player_name} returned a card to their library at position ${event.position}.`);
+  } else if (event.action === 'undo'){
+    log(`${event.player_name} undid their last deck action.`);
   } else if (event.action === 'shuffle') log(`${event.player_name} shuffled their library.`);
   else if (event.action === 'reset') log(`${event.player_name} reset their deck.`);
 }
@@ -610,16 +975,155 @@ async function pollHost(){
     if (hostToken) setTimeout(pollHost, 700);
   }
 }
+async function scryfallSearchAll(query){
+  let url = 'https://api.scryfall.com/cards/search?q=' + encodeURIComponent(query) + '&unique=cards';
+  const cards = [];
+  while (url){
+    const response = await fetch(url);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
+    cards.push(...payload.data);
+    url = payload.has_more ? payload.next_page : '';
+    if (url) await sleep(110);
+  }
+  return cards;
+}
+function draftCardData(card){
+  const t = trim(card);
+  return {
+    name:t.name, id:t.id, oracle_id:t.oracle_id, set:t.set, set_name:t.set_name,
+    collector_number:t.collector_number, released_at:t.released_at, rarity:t.rarity,
+    shared_art:t.shared_art, faces:t.faces
+  };
+}
+function chooseDraftCards(pool, count, used){
+  const available = shuffle(pool.filter(card => !used.has(card.id)));
+  if (available.length < count) throw new Error('The selected Scryfall set does not have enough distinct cards in a booster slot.');
+  const selected = available.slice(0, count);
+  selected.forEach(card => used.add(card.id));
+  return selected.map(draftCardData);
+}
+async function generateDraftPacks(setCode, format, statusElement = $('hostStatus')){
+  const code = setCode.toLowerCase();
+  statusElement.textContent = `Loading paper cards from ${code.toUpperCase()}...`;
+  const cards = await scryfallSearchAll(`game:paper set:${code} -t:token -is:funny`);
+  const basicLands = cards.filter(card => /\bBasic\b.*\bLand\b/i.test(card.type_line || ''));
+  const commons = cards.filter(card => card.rarity === 'common' && !basicLands.includes(card));
+  const uncommons = cards.filter(card => card.rarity === 'uncommon');
+  const rares = cards.filter(card => card.rarity === 'rare');
+  const mythics = cards.filter(card => card.rarity === 'mythic');
+  if (!commons.length || uncommons.length < 3 || (!rares.length && !mythics.length)){
+    throw new Error('Scryfall did not return enough common, uncommon, and rare cards for this set.');
+  }
+  let lands = basicLands;
+  if (!lands.length){
+    lands = (await scryfallSearchAll('game:paper t:basic t:land')).filter(card => /\bBasic\b.*\bLand\b/i.test(card.type_line || ''));
+  }
+  if (!lands.length) throw new Error('Scryfall could not find paper basic lands for booster packs.');
+  const packs = [];
+  const rounds = format === 'winston' ? 6 : 3;
+  const packsPerRound = format === 'booster' ? 8 : format === 'pick_two' ? 4 : 1;
+  for (let round = 0; round < rounds; round++){
+    const packRound = [];
+    for (let seat = 0; seat < packsPerRound; seat++){
+      const used = new Set(), pack = [];
+      pack.push(...chooseDraftCards(commons, 10, used));
+      pack.push(...chooseDraftCards(uncommons, 3, used));
+      const rarePool = mythics.length && Math.random() < 1 / 8 ? mythics : rares.length ? rares : mythics;
+      pack.push(...chooseDraftCards(rarePool, 1, used));
+      const land = lands[Math.floor(Math.random() * lands.length)];
+      pack.push(draftCardData(land));
+      packRound.push(pack);
+    }
+    packs.push(packRound);
+  }
+  return format === 'winston' ? shuffle(packs.flat(2)) : packs;
+}
+function autodraftSinglePool(packs){
+  if (!Array.isArray(packs) || packs.length !== 3 || packs.some(round => !Array.isArray(round) || round.length !== 8)){
+    throw new Error('Could not generate three eight-player booster rounds for the beta test.');
+  }
+  const drafted = [];
+  packs.forEach((round, roundIndex) => {
+    let packsAtSeat = round.map(pack => [...pack]);
+    const direction = roundIndex === 1 ? -1 : 1;
+    for (let pick = 0; pick < 15; pick++){
+      for (let seat = 0; seat < 8; seat++){
+        const pack = packsAtSeat[seat];
+        if (!pack.length) continue;
+        const card = pack.splice(Math.floor(Math.random() * pack.length), 1)[0];
+        if (seat === 0) drafted.push(card);
+      }
+      const passedPacks = new Array(8);
+      for (let seat = 0; seat < 8; seat++){
+        passedPacks[(seat + direction + 8) % 8] = packsAtSeat[seat];
+      }
+      packsAtSeat = passedPacks;
+    }
+  });
+  if (drafted.length !== 45) throw new Error(`The simulated draft produced ${drafted.length} cards instead of 45.`);
+  return drafted;
+}
+async function startBetaTesterMode(){
+  const code = $('betaTestSet').value.trim().toLowerCase();
+  if (!/^[a-z0-9]{2,8}$/.test(code)){
+    $('betaTestStatus').textContent = 'Enter a valid Scryfall set code above, then start the beta test.';
+    $('betaTestSet').focus();
+    return;
+  }
+  const button = $('betaTestDeckBuilder');
+  button.disabled = true;
+  try {
+    const packs = await generateDraftPacks(code, 'booster', $('betaTestStatus'));
+    draftPool = autodraftSinglePool(packs);
+    betaTesterMode = true;
+    draftBuildRendered = false;
+    $('hostView').hidden = true;
+    $('playerView').hidden = false;
+    $('playerActivitySection').hidden = true;
+    $('betaTesterBanner').hidden = false;
+    $('exitBetaTester').hidden = false;
+    showPlayerDeckBuild();
+    $('draftStatus').textContent = `Auto-drafted 45 cards from ${code.toUpperCase()}.`;
+    $('betaTestStatus').textContent = `Opening a simulated 45-card pool from ${code.toUpperCase()}...`;
+    prepareDraftBuilder(draftPool);
+  } catch (e){
+    $('betaTestStatus').textContent = 'Could not start beta test: ' + e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+function exitBetaTesterMode(){
+  betaTesterMode = false;
+  draftPool = [];
+  draftCardDecisions = [];
+  draftBuildRendered = false;
+  $('betaTesterBanner').hidden = true;
+  $('playerView').hidden = true;
+  $('hostView').hidden = false;
+  $('playerDeckBuild').hidden = true;
+  $('betaTestStatus').textContent = '';
+}
 async function createHostGame(){
   $('hostCreate').disabled = true;
   $('hostStatus').textContent = 'Creating lobby...';
   try {
-    const result = await api('/api/create', {});
+    const selectedMode = $('hostGameMode').value;
+    const gameMode = selectedMode === 'winston' || selectedMode === 'pick_two' ? 'draft' : selectedMode;
+    const draftFormat = selectedMode === 'winston' || selectedMode === 'pick_two' ? selectedMode : 'booster';
+    const draftSet = $('hostDraftSet').value.trim().toLowerCase();
+    if (gameMode === 'draft' && !/^[a-z0-9]{2,8}$/.test(draftSet)){
+      throw new Error('Enter a Scryfall set code, such as MKM.');
+    }
+    const result = await api('/api/create', {game_mode:gameMode, draft_format:draftFormat, draft_set:draftSet});
     hostActivityCursor = 0;
     $('hostActivityFeed').replaceChildren();
     hostToken = result.host_token;
     sessionStorage.setItem(hostStorageKey, JSON.stringify({token:hostToken}));
-    renderHostState({game_code:result.game_code, join_url:result.join_url, started:false, players:[]});
+    renderHostState({
+      game_code:result.game_code, join_url:result.join_url, started:false,
+      game_mode:gameMode, draft_format:draftFormat, draft_set:draftSet, phase:'lobby', players:[]
+    });
     pollHost();
   } catch (e){
     $('hostStatus').textContent = 'Could not create lobby. Start the local server with py mtg-machine-server.py. ' + e.message;
@@ -647,15 +1151,25 @@ async function restoreHostGame(){
   }
 }
 async function startHostGame(){
-  const startingNewGame = hostGameStarted;
+  const startingNewGame = hostPhase === 'playing';
   $('hostStart').disabled = true;
   try {
     if (startingNewGame){
       await api('/api/new-game', {host_token:hostToken});
-      $('hostStatus').textContent = 'New game started. Players can keep their deck or choose a new one.';
+      $('hostStatus').textContent = hostGameMode === 'draft'
+        ? 'Deck building reopened from the previous Draft pool. Players can revise their decks.'
+        : 'New game lobby ready. Players can keep their deck or choose a new one.';
+    } else if (hostGameMode === 'draft' && hostPhase === 'lobby'){
+      $('hostStatus').textContent = 'Generating approximate packs from Scryfall...';
+      const generated = await generateDraftPacks(hostDraftSet, hostDraftFormat);
+      const payload = hostDraftFormat === 'winston'
+        ? {host_token:hostToken, winston_cards:generated}
+        : {host_token:hostToken, packs:generated};
+      await api('/api/draft/start', payload);
+      $('hostStatus').textContent = 'Draft started.';
     } else {
       await api('/api/start', {host_token:hostToken});
-      $('hostStatus').textContent = 'Game started.';
+      $('hostStatus').textContent = hostGameMode === 'draft' ? 'Draft game started.' : 'Game started.';
     }
     pollHost();
   } catch (e){ $('hostStatus').textContent = 'Could not start game: ' + e.message; pollHost(); }
@@ -669,6 +1183,7 @@ async function endHostGame(){
   sessionStorage.removeItem(hostStorageKey);
   $('hostLobbyDetails').hidden = true;
   $('hostActivitySection').hidden = true;
+  $('hostSetup').hidden = false;
   $('hostCreate').hidden = false;
   $('hostCreate').disabled = false;
 }
@@ -681,25 +1196,65 @@ async function copyJoinLink(){
 function renderPlayerGame(){
   if (!players.length) return;
   const p = players[0];
+  if (!Array.isArray(p.drawn)) p.drawn = [];
+  if (!Array.isArray(p.undoStack)) p.undoStack = [];
   $('playerHeading').textContent = `Player ${playerSeat}: ${p.name}`;
   $('playerLibraryCount').textContent = p.lib.length;
-  $('playerDraw').disabled = playerBusy || !p.lib.length;
-  $('playerTutor').disabled = playerBusy || !p.lib.length;
+  $('choosePrinting').checked = Boolean(p.choosePrinting);
+  $('playerDraw').disabled = playerBusy || playerChoosingVersion || !p.lib.length;
+  $('playerManipulate').disabled = playerBusy;
+  $('playerPrintToken').disabled = playerBusy;
+  $('openTutor').disabled = playerBusy || !p.lib.length;
+  $('openReturn').disabled = playerBusy || !p.drawn.length;
+  $('playerUndo').disabled = playerBusy || !p.undoStack.length;
   $('playerShuffle').disabled = playerBusy || p.lib.length < 2;
-  $('playerReset').disabled = playerBusy;
 }
 function showPlayerWaiting(){
   $('playerJoin').hidden = true;
   $('playerWaiting').hidden = false;
   $('playerGame').hidden = true;
+  $('playerDraft').hidden = true;
+  $('playerDeckBuild').hidden = true;
   $('playerRematchOptions').hidden = playerReady;
+  $('exportDraftDeckWaiting').hidden = playerGameMode !== 'draft' ||
+    !players.length || !Array.isArray(players[0].deck) || !players[0].deck.length;
 }
 function showPlayerGame(){
   $('playerJoin').hidden = true;
   $('playerWaiting').hidden = true;
   $('playerGame').hidden = false;
+  $('playerDraft').hidden = true;
+  $('playerDeckBuild').hidden = true;
   $('playerRematchOptions').hidden = true;
   renderPlayerGame();
+}
+function configurePlayerLobby(info){
+  lobbyInfo = info;
+  playerGameMode = info.game_mode;
+  playerDraftFormat = info.draft_format || 'booster';
+  $('playerGameMode').textContent = playerGameMode === 'draft'
+    ? `Host selected ${draftFormatNames[playerDraftFormat]} — set ${info.draft_set.toUpperCase()}. Packs are approximate and generated from Scryfall.`
+    : `Host selected ${playerGameMode === 'commander' ? 'Commander' : 'Regular'} mode.`;
+  $('playerDeckFields').hidden = playerGameMode === 'draft';
+  $('commanderFields').hidden = playerGameMode !== 'commander';
+  $('playerJoinButton').textContent = playerGameMode === 'draft'
+    ? `Join ${draftFormatNames[playerDraftFormat]}` : 'Load deck and join';
+}
+function showPlayerDraft(){
+  $('playerJoin').hidden = true;
+  $('playerWaiting').hidden = true;
+  $('playerGame').hidden = true;
+  $('playerDraft').hidden = false;
+  $('playerDeckBuild').hidden = true;
+  $('playerRematchOptions').hidden = true;
+}
+function showPlayerDeckBuild(){
+  $('playerJoin').hidden = true;
+  $('playerWaiting').hidden = true;
+  $('playerGame').hidden = true;
+  $('playerDraft').hidden = true;
+  $('playerDeckBuild').hidden = false;
+  $('playerRematchOptions').hidden = true;
 }
 function savePlayerSession(){
   if (!playerToken || !players.length) return;
@@ -708,6 +1263,22 @@ function savePlayerSession(){
       token:playerToken, id:playerId, seat:playerSeat, uid, round:playerRound, player:players[0]
     }));
   } catch (e){ $('playerStatus').textContent = 'Could not save this device session: ' + e.message; }
+}
+function restorePlayerZones(player){
+  if (!Array.isArray(player.drawn)){
+    const remaining = new Map();
+    player.lib.forEach(entry => {
+      const key = entry.card.name.toLocaleLowerCase();
+      remaining.set(key, (remaining.get(key) || 0) + 1);
+    });
+    player.drawn = [];
+    for (const card of player.deck){
+      const key = card.name.toLocaleLowerCase(), count = remaining.get(key) || 0;
+      if (count) remaining.set(key, count - 1);
+      else player.drawn.push({uid:++uid, card});
+    }
+  }
+  if (!Array.isArray(player.undoStack)) player.undoStack = [];
 }
 function getClientId(){
   let id = sessionStorage.getItem(clientStorageKey());
@@ -720,19 +1291,37 @@ function getClientId(){
 async function joinPlayer(){
   const name = $('playerName').value.trim(), list = parseDecklist($('playerDeck').value);
   const isRematch = Boolean(playerToken);
+  const format = playerGameMode;
+  const commanderNames = format === 'commander'
+    ? [$('playerCommander').value.trim(), $('playerPartnerCommander').value.trim()].filter(Boolean)
+    : [];
   if (!gameCode){ $('playerJoinStatus').textContent = 'Open the player join link from the printer host.'; return; }
   if (!name){ $('playerJoinStatus').textContent = 'Enter your player name.'; return; }
-  if (!list.length){ $('playerJoinStatus').textContent = 'Enter a decklist with lines such as "1 Sol Ring".'; return; }
+  if (format === 'commander' && !$('playerCommander').value.trim() && $('playerPartnerCommander').value.trim()){
+    $('playerJoinStatus').textContent = 'Enter the primary commander before the partner commander.';
+    return;
+  }
+  if (format !== 'draft' && !list.length){ $('playerJoinStatus').textContent = 'Enter a decklist with lines such as "1 Sol Ring".'; return; }
   $('playerJoinButton').disabled = true;
-  loadStatus('Loading deck from Scryfall...');
+  loadStatus(format === 'draft' ? 'Joining the draft...' : 'Loading deck from Scryfall...');
   try {
-    const lookup = await fetchCards(list.map(x => x.name)), missing = [];
-    const deck = list.flatMap(x => {
-      const card = lookup(x.name);
-      if (!card){ missing.push(x.name); return []; }
-      return Array(x.qty).fill(card);
-    });
-    if (!deck.length) throw new Error('No cards in this deck were found.');
+    let deck = [], missing = [];
+    if (format !== 'draft'){
+      const lookup = await fetchCards(list), cards = list.map(entry => lookup(entry));
+      missing = list.filter((entry, index) => !cards[index]).map(entry => entry.name);
+      const missingPrintings = list.filter((entry, index) => entry.set_code && !cards[index]);
+      if (missingPrintings.length){
+        throw new Error('Could not resolve requested set/collector printing(s): ' +
+          missingPrintings.map(entry => `${entry.name} (${entry.set_code.toUpperCase()} ${entry.collector_number})`).join('; '));
+      }
+      deck = list.flatMap((entry, index) => cards[index] ? Array(entry.qty).fill(cards[index]) : []);
+      if (!deck.length) throw new Error('No cards in this deck were found.');
+      if (format === 'commander'){
+        if (missing.length) throw new Error('Cannot validate Commander deck; these cards were not found: ' + [...new Set(missing)].join('; '));
+        const errors = validateCommanderDeck(deck, commanderNames);
+        if (errors.length) throw new Error(errors.join(' '));
+      }
+    }
     loadStatus(isRematch ? 'Saving your new deck...' : 'Joining game...');
     let result;
     if (isRematch){
@@ -752,8 +1341,13 @@ async function joinPlayer(){
     }
     players = [{
       name:result.name || name,
+      format,
+      commanderNames,
       deck,
-      lib:shuffle(deck.map(card => ({uid:++uid, card})))
+      lib:shuffle(deck.map(card => ({uid:++uid, card}))),
+      drawn:[],
+      undoStack:[],
+      choosePrinting:$('choosePrinting').checked
     }];
     rematchDeckFormOpen = false;
     $('playerName').value = players[0].name;
@@ -762,7 +1356,10 @@ async function joinPlayer(){
     $('playerJoinButton').textContent = 'Load deck and join';
     $('playerDeckCancel').hidden = true;
     savePlayerSession();
-    $('waitingStatus').textContent = `Deck ready (${deck.length} cards). Waiting for the host to start.`;
+    const commanderSummary = format === 'commander' ? ` Commander: ${commanderNames.join(' and ')}.` : '';
+    $('waitingStatus').textContent = format === 'draft'
+      ? `Joined ${draftFormatNames[playerDraftFormat]}. Waiting for ${draftPlayerCount(playerDraftFormat)} players and the host to start.`
+      : `Deck ready (${deck.length} cards).${commanderSummary} Waiting for the host to start.`;
     if (missing.length) $('waitingStatus').textContent += ` Not found: ${[...new Set(missing)].join('; ')}`;
     showPlayerWaiting();
     startPlayerPolling();
@@ -772,35 +1369,51 @@ async function joinPlayer(){
 async function restorePlayerSession(){
   if (!gameCode){ $('playerJoinCode').textContent = 'Open the join link from the printer host.'; $('playerJoinButton').disabled = true; return; }
   $('playerJoinCode').textContent = 'Game code: ' + gameCode;
+  let info;
+  try {
+    info = await api('/api/info?game_code=' + encodeURIComponent(gameCode));
+    configurePlayerLobby(info);
+  } catch (e){
+    $('playerJoinStatus').textContent = 'Could not load lobby settings: ' + e.message;
+    return;
+  }
   const saved = sessionStorage.getItem(playerStorageKey());
   if (!saved) return;
   try {
     const session = JSON.parse(saved);
     playerToken = session.token; playerId = session.id; playerSeat = session.seat; uid = session.uid || 0;
+    playerRound = session.round || 1;
+    restorePlayerZones(session.player);
     players = [session.player];
     const state = await api('/api/player/state?token=' + encodeURIComponent(playerToken));
     if (state.ended) throw new Error('The host ended this game.');
-    if (state.round !== playerRound){
-      playerRound = state.round;
-      playerReady = state.ready;
-      rematchDeckFormOpen = false;
-    } else if (state.ready) playerReady = true;
+    playerGameMode = state.game_mode;
+    playerDraftFormat = state.draft_format || playerDraftFormat;
+    playerRound = state.round;
+    playerReady = state.ready;
+    rematchDeckFormOpen = false;
     $('playerName').value = session.player.name;
     $('playerActivitySection').hidden = false;
-    if (state.started) showPlayerGame();
-    else if (playerReady) showPlayerWaiting();
-    else showPlayerRematchChoice();
+    await renderPlayerPhase(state);
     startPlayerPolling();
   } catch (e){
     playerToken = ''; players = [];
     sessionStorage.removeItem(playerStorageKey());
-    $('playerJoinStatus').textContent = 'Your previous session is unavailable. Re-enter your decklist to join. ' + e.message;
+    $('playerJoinStatus').textContent = 'Could not load the lobby or restore your session. ' + e.message;
   }
 }
 function showPlayerRematchChoice(){
+  if (playerGameMode === 'draft'){
+    playerReady = true;
+    showPlayerWaiting();
+    $('waitingStatus').textContent = 'Ready for the next draft. Waiting for the host to start.';
+    return;
+  }
   $('playerJoin').hidden = true;
   $('playerWaiting').hidden = false;
   $('playerGame').hidden = true;
+  $('playerDraft').hidden = true;
+  $('playerDeckBuild').hidden = true;
   $('playerRematchOptions').hidden = false;
   $('waitingStatus').textContent = 'Choose whether to reuse your previous deck or load a different one.';
 }
@@ -813,6 +1426,8 @@ async function useSameDeck(){
     });
     const p = players[0];
     p.lib = shuffle(p.deck.map(card => ({uid:++uid, card})));
+    p.drawn = [];
+    p.undoStack = [];
     playerRound = result.round;
     playerReady = true;
     savePlayerSession();
@@ -829,6 +1444,9 @@ function chooseNewDeck(){
   $('playerWaiting').hidden = true;
   $('playerJoin').hidden = false;
   $('playerName').value = players[0].name;
+  $('playerCommander').value = '';
+  $('playerPartnerCommander').value = '';
+  $('commanderFields').hidden = playerGameMode !== 'commander';
   $('playerDeck').value = '';
   $('playerJoinHeading').textContent = 'Load a new deck';
   $('playerJoinButton').textContent = 'Load new deck and ready';
@@ -855,12 +1473,12 @@ async function pollPlayerState(){
       playerRound = state.round;
       playerReady = state.ready;
       rematchDeckFormOpen = false;
+      draftBuildRendered = false;
+      currentDraftPackKey = '';
     } else if (state.ready) playerReady = true;
-    if (state.started) showPlayerGame();
-    else if (playerReady) {
-      showPlayerWaiting();
-      $('waitingStatus').textContent = state.host_online ? 'Your deck is ready. Waiting for the host to start.' : 'Printer host is offline. Waiting for it to reconnect.';
-    } else if (!rematchDeckFormOpen) showPlayerRematchChoice();
+    playerGameMode = state.game_mode;
+    playerDraftFormat = state.draft_format || playerDraftFormat;
+    await renderPlayerPhase(state);
     const activity = await api('/api/activity?token=' + encodeURIComponent(playerToken) + '&after=' + playerActivityCursor);
     appendActivity('playerActivityFeed', activity.items);
     for (const item of activity.items) playerActivityCursor = Math.max(playerActivityCursor, item.id);
@@ -872,6 +1490,360 @@ async function pollPlayerState(){
     if (playerToken) setTimeout(pollPlayerState, 1200);
   }
 }
+async function renderPlayerPhase(state){
+    if (state.phase === 'playing'){
+      showPlayerGame();
+      return;
+    }
+    if (state.phase === 'draft' || state.phase === 'deck_build'){
+      const draft = await api('/api/draft/state?token=' + encodeURIComponent(playerToken));
+      draftPool = draft.pool || [];
+      if (state.phase === 'draft'){
+        showPlayerDraft();
+        const packKey = playerDraftFormat === 'winston'
+          ? `${draft.pick_number}:${draft.can_pick}:${draft.winston_pile_index}:${draft.winston_stack_count}:${(draft.winston_pile || []).map(card => card.id || card.name).join('|')}`
+          : `${draft.pack_number}:${draft.pick_number}:${draft.can_pick}:${draft.pack.map(card => card.id || card.name).join('|')}`;
+        if (packKey !== currentDraftPackKey){
+          currentDraftPackKey = packKey;
+          renderDraftPack(draft);
+        }
+      } else if (state.ready){
+        playerReady = true;
+        showPlayerWaiting();
+        $('waitingStatus').textContent = 'Draft deck submitted. Waiting for the host to start the game.';
+      } else {
+        showPlayerDeckBuild();
+        $('draftStatus').textContent = `Draft complete: ${draftPool.length} cards in your pool.`;
+        if (!draftBuildRendered) prepareDraftBuilder(draftPool, draft.built_deck);
+      }
+      return;
+    }
+    if (playerGameMode === 'draft'){
+      showPlayerWaiting();
+      $('waitingStatus').textContent = state.host_online
+        ? 'You are ready to draft. Waiting for the host to start.'
+        : 'Printer host is offline. Waiting for it to reconnect.';
+    } else if (state.ready){
+      showPlayerWaiting();
+      $('waitingStatus').textContent = state.host_online
+        ? 'Your deck is ready. Waiting for the host to start.'
+        : 'Printer host is offline. Waiting for it to reconnect.';
+    } else if (!rematchDeckFormOpen) showPlayerRematchChoice();
+  }
+  function renderDraftPack(draft){
+    const container = $('draftPack');
+    container.replaceChildren();
+    $('submitPickTwo').hidden = true;
+    $('submitPickTwo').disabled = true;
+    if (!draft.can_pick){
+      $('draftStatus').textContent = playerDraftFormat === 'winston'
+        ? 'Waiting for the other player to finish their turn.'
+        : `Pack ${draft.pack_number}, pick ${draft.pick_number}: pick submitted. Waiting for the other players.`;
+      return;
+    }
+    if (playerDraftFormat === 'winston'){
+      const pile = draft.winston_pile || [];
+      $('draftStatus').textContent = `Turn ${draft.pick_number}: pile ${draft.winston_pile_index + 1} has ${pile.length} card(s); ${draft.winston_stack_count} cards remain in the stack.`;
+      const pileTitle = document.createElement('strong');
+      pileTitle.textContent = `Winston pile ${draft.winston_pile_index + 1}`;
+      container.appendChild(pileTitle);
+      pile.forEach(card => {
+        const item = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = card.name;
+        const details = document.createElement('span');
+        details.textContent = draftCardDetails(card);
+        item.append(name, details);
+        container.appendChild(item);
+      });
+      const actions = document.createElement('div');
+      actions.className = 'player-actions';
+      const take = document.createElement('button');
+      take.textContent = 'Take entire pile';
+      take.disabled = !pile.length;
+      take.onclick = () => submitWinstonAction('take', draft);
+      const pass = document.createElement('button');
+      pass.textContent = draft.winston_stack_count ? 'Pass (add a card)' : 'Pass';
+      pass.disabled = !draft.winston_stack_count && pile.length > 0;
+      if (pass.disabled) pass.textContent = 'Take pile to continue';
+      pass.onclick = () => submitWinstonAction('pass', draft);
+      actions.append(take, pass);
+      container.appendChild(actions);
+      return;
+    }
+    if (playerDraftFormat === 'pick_two'){
+      selectedDraftIndices = new Set();
+      $('draftStatus').textContent = `Pack ${draft.pack_number}, pick ${draft.pick_number}: choose ${draft.pick_count} card(s) from ${draft.pack.length}.`;
+      $('submitPickTwo').hidden = false;
+      $('submitPickTwo').textContent = draft.pack.length ? 'Pick selected cards' : 'Pass empty pack';
+      $('submitPickTwo').disabled = draft.pick_count > 0;
+      draft.pack.forEach((card, index) => {
+        const button = document.createElement('button');
+        button.className = 'draft-card';
+        button.setAttribute('aria-pressed', 'false');
+        const name = document.createElement('strong');
+        name.textContent = card.name;
+        const details = document.createElement('span');
+        details.textContent = draftCardDetails(card);
+        button.append(name, details);
+        button.onclick = () => {
+          if (selectedDraftIndices.has(index)){
+            selectedDraftIndices.delete(index);
+            button.classList.remove('selected');
+            button.setAttribute('aria-pressed', 'false');
+          } else if (selectedDraftIndices.size < draft.pick_count){
+            selectedDraftIndices.add(index);
+            button.classList.add('selected');
+            button.setAttribute('aria-pressed', 'true');
+          }
+          $('submitPickTwo').disabled = selectedDraftIndices.size !== draft.pick_count;
+        };
+        container.appendChild(button);
+      });
+      $('submitPickTwo').onclick = () => submitDraftPick([...selectedDraftIndices]);
+      return;
+    }
+    $('draftStatus').textContent = `Pack ${draft.pack_number}, pick ${draft.pick_number}: choose one card from ${draft.pack.length}.`;
+    draft.pack.forEach((card, index) => {
+      const button = document.createElement('button');
+      button.className = 'draft-card';
+      const name = document.createElement('strong');
+      name.textContent = card.name;
+      const details = document.createElement('span');
+      details.textContent = draftCardDetails(card);
+      button.append(name, details);
+      button.onclick = () => submitDraftPick(index);
+      container.appendChild(button);
+    });
+  }
+  function draftCardDetails(card){
+    const face = card.faces[0] || {};
+    return [face.mana_cost, face.type_line, face.oracle_text, `${card.set_name || card.set} ${card.collector_number}`]
+      .filter(Boolean).join(' — ');
+  }
+  async function submitWinstonAction(action, draft){
+    if (playerBusy) return;
+    playerBusy = true;
+    [...$('draftPack').querySelectorAll('button')].forEach(button => { button.disabled = true; });
+    $('draftStatus').textContent = action === 'take' ? 'Taking the pile...' : 'Passing the pile...';
+    try {
+      await api('/api/draft/pick', {
+        player_token:playerToken, action, pile_index:draft.winston_pile_index
+      });
+      await pollPlayerState();
+    } catch (e){
+      $('draftStatus').textContent = 'Could not submit Winston Draft action: ' + e.message;
+      [...$('draftPack').querySelectorAll('button')].forEach(button => { button.disabled = false; });
+    } finally { playerBusy = false; }
+  }
+  async function submitDraftPick(selection){
+    if (playerBusy) return;
+    playerBusy = true;
+    [...$('draftPack').querySelectorAll('button')].forEach(button => { button.disabled = true; });
+    $('submitPickTwo').disabled = true;
+    $('draftStatus').textContent = 'Submitting your pick...';
+    const pick = Array.isArray(selection) ? {card_indices:selection} : {card_index:selection};
+    try {
+      await api('/api/draft/pick', {player_token:playerToken, ...pick});
+      await pollPlayerState();
+    } catch (e){
+      $('draftStatus').textContent = 'Could not submit pick: ' + e.message;
+      [...$('draftPack').querySelectorAll('button')].forEach(button => { button.disabled = false; });
+      $('submitPickTwo').disabled = false;
+    } finally { playerBusy = false; }
+  }
+  function makeDraftDecklist(cards, basics = {}){
+    const counts = new Map();
+    const add = (name, version, count = 1) => {
+      const line = name + version;
+      counts.set(line, (counts.get(line) || 0) + count);
+    };
+    for (const card of cards){
+      if (!card || typeof card.name !== 'string' || !card.name.trim()){
+        throw new Error('A selected card is missing its name.');
+      }
+      const hasExactPrinting = /^[a-z0-9]{2,8}$/i.test(card.set || '') &&
+        /^[a-z0-9]+$/i.test(card.collector_number || '');
+      const version = hasExactPrinting
+        ? ` (${card.set.toUpperCase()}) ${card.collector_number}` : '';
+      add(card.name, version);
+    }
+    for (const [name, count] of Object.entries(basics)){
+      if (count) add(name, '', count);
+    }
+    return [...counts.entries()]
+      .sort(([first], [second]) => first.localeCompare(second))
+      .map(([line, count]) => `${count} ${line}`);
+  }
+  function exportDraftDecklist(fromBuilder){
+    const status = fromBuilder ? $('draftBuildStatus') : $('waitingStatus');
+    try {
+      let cards, basics = {};
+      if (fromBuilder){
+        cards = draftCardDecisions.flatMap((decision, index) =>
+          decision === 'confirmed' ? [draftPool[index]] : []);
+        for (const input of document.querySelectorAll('[data-basic]')){
+          const count = Number(input.value);
+          if (!Number.isInteger(count) || count < 0 || count > 1000){
+            throw new Error('Basic land counts must be whole numbers from 0 to 1000.');
+          }
+          basics[input.dataset.basic] = count;
+        }
+      } else {
+        const player = players[0];
+        if (!player || !Array.isArray(player.deck) || !player.deck.length){
+          throw new Error('Submit your Draft deck before exporting it.');
+        }
+        cards = player.deck;
+      }
+      const lines = makeDraftDecklist(cards, basics);
+      if (!lines.length) throw new Error('There are no selected cards to export.');
+      const url = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], {type:'text/plain;charset=utf-8'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'mtg-draft-decklist.txt';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = `Exported ${lines.length} decklist line(s) as mtg-draft-decklist.txt.`;
+    } catch (e){
+      status.textContent = 'Could not export decklist: ' + e.message;
+    }
+  }
+  function updateDraftBuildCount(){
+    const decisionCounts = {confirmed:0, considered:0, rejected:0};
+    draftCardDecisions.forEach(decision => { decisionCounts[decision]++; });
+    const basics = [...document.querySelectorAll('[data-basic]')].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+    const total = decisionCounts.confirmed + basics;
+    $('draftBuildCount').textContent =
+      `Confirmed: ${decisionCounts.confirmed} · Considered: ${decisionCounts.considered} · Rejected: ${decisionCounts.rejected} · Basic lands: ${basics} · Deck total: ${total}.`;
+    const devotion = {W:0, U:0, B:0, R:0, G:0};
+    for (let index = 0; index < draftPool.length; index++){
+      if (draftCardDecisions[index] !== 'confirmed') continue;
+      const face = draftPool[index].faces[0] || {};
+      if (!/\b(Artifact|Battle|Creature|Enchantment|Land|Planeswalker)\b/i.test(face.type_line || '')) continue;
+      const symbols = (face.mana_cost || '').match(/\{[^}]+\}/g) || [];
+      for (const symbol of symbols){
+        const colors = symbol.slice(1, -1).toUpperCase();
+        for (const color of Object.keys(devotion)){
+          if (colors.includes(color)) devotion[color]++;
+        }
+      }
+    }
+    $('draftDevotion').textContent = `Confirmed permanent-card devotion: White ${devotion.W} · Blue ${devotion.U} · Black ${devotion.B} · Red ${devotion.R} · Green ${devotion.G}.`;
+    $('submitDraftDeck').disabled = total < 40;
+  }
+  function prepareDraftBuilder(pool, previousBuild = null){
+    draftBuildRendered = true;
+    const previousSelected = previousBuild && Array.isArray(previousBuild.selected)
+      ? new Set(previousBuild.selected) : null;
+    draftCardDecisions = pool.map((_, index) => previousSelected
+      ? previousSelected.has(index) ? 'confirmed' : 'considered'
+      : 'confirmed');
+    const container = $('draftPool');
+    container.replaceChildren();
+    pool.forEach((card, index) => {
+      const entry = document.createElement('article');
+      entry.className = 'draft-card-entry';
+      const heading = document.createElement('h3');
+      heading.textContent = `${card.name} (${card.set.toUpperCase()} ${card.collector_number})`;
+      entry.appendChild(heading);
+      const faces = card.faces.length ? card.faces : [{}];
+      faces.forEach((face, faceIndex) => {
+        const details = document.createElement('div');
+        details.className = 'draft-card-entry-text';
+        const lines = [];
+        if (faces.length > 1) lines.push(face.name || `Face ${faceIndex + 1}`);
+        if (face.mana_cost) lines.push(`Mana cost: ${face.mana_cost}`);
+        if (face.type_line) lines.push(face.type_line);
+        if (face.oracle_text) lines.push(face.oracle_text);
+        if (face.flavor_text) lines.push(`Flavor text: ${face.flavor_text}`);
+        if (face.power !== undefined && face.power !== null &&
+            face.toughness !== undefined && face.toughness !== null) lines.push(`${face.power}/${face.toughness}`);
+        if (face.loyalty !== undefined && face.loyalty !== null) lines.push(`Loyalty: ${face.loyalty}`);
+        if (face.defense !== undefined && face.defense !== null) lines.push(`Defense: ${face.defense}`);
+        details.textContent = lines.join('\n');
+        entry.appendChild(details);
+      });
+      const actions = document.createElement('div');
+      actions.className = 'draft-card-decisions';
+      for (const [decision, label] of [['confirmed','Confirm'], ['considered','Consider'], ['rejected','Reject']]){
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.decision = decision;
+        button.textContent = label;
+        button.setAttribute('aria-pressed', String(decision === draftCardDecisions[index]));
+        button.onclick = () => {
+          draftCardDecisions[index] = decision;
+          actions.querySelectorAll('button').forEach(option => {
+            option.setAttribute('aria-pressed', String(option.dataset.decision === decision));
+          });
+          updateDraftBuildCount();
+        };
+        actions.appendChild(button);
+      }
+      entry.appendChild(actions);
+      container.appendChild(entry);
+    });
+    const previousBasics = previousBuild && previousBuild.basics || {};
+    document.querySelectorAll('[data-basic]').forEach(input => {
+      input.value = String(Number(previousBasics[input.dataset.basic]) || 0);
+      input.oninput = updateDraftBuildCount;
+    });
+    $('draftBuildStatus').textContent = '';
+    updateDraftBuildCount();
+  }
+  async function submitDraftDeck(){
+    const selected = draftCardDecisions.flatMap((decision, index) => decision === 'confirmed' ? [index] : []);
+    const basics = {};
+    for (const input of document.querySelectorAll('[data-basic]')){
+      const count = Number(input.value);
+      if (!Number.isInteger(count) || count < 0 || count > 1000){
+        $('draftBuildStatus').textContent = 'Basic land counts must be whole numbers from 0 to 1000.';
+        return;
+      }
+      basics[input.dataset.basic] = count;
+    }
+    if (selected.length + Object.values(basics).reduce((sum, count) => sum + count, 0) < 40){
+      $('draftBuildStatus').textContent = 'A Draft deck must contain at least 40 cards.';
+      return;
+    }
+    if (betaTesterMode){
+      const total = selected.length + Object.values(basics).reduce((sum, count) => sum + count, 0);
+      $('draftBuildStatus').textContent = `Beta test successful: ${total}-card deck. Nothing was submitted to a game.`;
+      return;
+    }
+    $('submitDraftDeck').disabled = true;
+    $('draftBuildStatus').textContent = 'Loading selected cards...';
+    try {
+      const basicEntries = Object.entries(basics).filter(([, count]) => count > 0).map(([name]) => ({name}));
+      const lookup = await fetchCards(basicEntries);
+      const deck = selected.map(index => draftPool[index]);
+      for (const [name, count] of Object.entries(basics)){
+        if (!count) continue;
+        const card = lookup({name});
+        if (!card) throw new Error(`Could not load basic land ${name}.`);
+        deck.push(...Array(count).fill(card));
+      }
+      await api('/api/draft/build', {player_token:playerToken, selected, basics});
+      const player = players[0];
+      player.format = 'draft';
+      player.deck = deck;
+      player.lib = shuffle(deck.map(card => ({uid:++uid, card})));
+      player.drawn = [];
+      player.undoStack = [];
+      playerReady = true;
+      savePlayerSession();
+      $('waitingStatus').textContent = `Draft deck submitted (${deck.length} cards). Waiting for the host to start.`;
+      showPlayerWaiting();
+    } catch (e){
+      $('draftBuildStatus').textContent = 'Could not submit deck: ' + e.message;
+    } finally {
+      $('submitDraftDeck').disabled = false;
+      updateDraftBuildCount();
+    }
+}
 function startPlayerPolling(){ if (!playerPolling) pollPlayerState(); }
 async function sendPlayerAction(action, data = {}){
   if (playerBusy) return false;
@@ -881,6 +1853,15 @@ async function sendPlayerAction(action, data = {}){
     await api('/api/action', {...data, action, player_token:playerToken});
     return true;
   } catch (e){
+    if (action === 'token_print' && e.message === 'Unknown player action.'){
+      try {
+        await api('/api/action', {...data, action:'tutor_print', player_token:playerToken});
+        return true;
+      } catch (fallbackError){
+        $('playerStatus').textContent = 'Action was not sent: ' + fallbackError.message;
+        return false;
+      }
+    }
     $('playerStatus').textContent = 'Action was not sent: ' + e.message;
     return false;
   } finally {
@@ -888,28 +1869,199 @@ async function sendPlayerAction(action, data = {}){
     renderPlayerGame();
   }
 }
+function recordUndo(player, action){
+  if (!Array.isArray(player.undoStack)) player.undoStack = [];
+  player.undoStack.push({
+    action,
+    lib:player.lib.map(entry => entry.uid),
+    drawn:player.drawn.map(entry => entry.uid)
+  });
+  if (player.undoStack.length > 20) player.undoStack.shift();
+}
 async function playerDraw(){
   const p = players[0], entry = p && p.lib[p.lib.length - 1];
   if (!entry){ $('playerStatus').textContent = 'Your library is empty.'; return; }
-  if (await sendPlayerAction('draw', {card:entry.card})){
-    p.lib.pop(); savePlayerSession();
+  if (playerChoosingVersion) return;
+  let selectedCard = entry.card;
+  if (p.choosePrinting){
+    playerChoosingVersion = true;
+    renderPlayerGame();
+    $('playerStatus').textContent = 'Loading available printings...';
+    try {
+      const versions = await fetchPrintings(entry.card.name);
+      if (!versions.length) throw new Error('Scryfall returned no paper printings for this card.');
+      selectedCard = await choosePrintingForDraw(entry.card, versions);
+      if (!selectedCard) return;
+    } catch (e){
+      $('playerStatus').textContent = 'Could not load printings: ' + e.message;
+      return;
+    } finally {
+      playerChoosingVersion = false;
+      renderPlayerGame();
+    }
+  }
+  if (await sendPlayerAction('draw', {card:selectedCard})){
+    entry.card = selectedCard;
+    recordUndo(p, 'draw');
+    p.lib.pop();
+    p.drawn.push(entry);
+    savePlayerSession();
     $('playerStatus').textContent = `${entry.card.name} sent to the printer.`;
   }
 }
+let printingCandidates = [], printingResolver = null;
+function choosePrintingForDraw(currentCard, versions){
+  printingCandidates = versions;
+  const options = $('printingOptions');
+  options.replaceChildren();
+  versions.forEach((card, index) => {
+    const option = document.createElement('option');
+    option.value = String(index);
+    const release = card.released_at ? ` — ${card.released_at}` : '';
+    option.textContent = `${card.set_name || card.set.toUpperCase()} (${card.set.toUpperCase()} ${card.collector_number})${release}`;
+    options.appendChild(option);
+  });
+  let selected = versions.findIndex(card => card.id && card.id === currentCard.id);
+  if (selected < 0) selected = 0;
+  options.value = String(selected);
+  $('printingCardName').textContent = currentCard.name;
+  $('printingStatus').textContent = `${versions.length} paper printing(s), ordered oldest first.`;
+  $('printingDialog').showModal();
+  return new Promise(resolve => { printingResolver = resolve; });
+}
+function settlePrintingChoice(card){
+  if (!printingResolver) return;
+  const resolve = printingResolver;
+  printingResolver = null;
+  printingCandidates = [];
+  $('printingDialog').close();
+  resolve(card || null);
+}
 async function playerShuffle(){
   if (await sendPlayerAction('shuffle')){
+    recordUndo(players[0], 'shuffle');
     shuffle(players[0].lib); savePlayerSession();
     $('playerStatus').textContent = 'Library shuffled.';
   }
 }
-async function playerReset(){
-  if (!confirm('Restore and shuffle your full deck?')) return;
-  if (await sendPlayerAction('reset')){
-    const p = players[0];
-    p.lib = shuffle(p.deck.map(card => ({uid:++uid, card})));
-    savePlayerSession();
-    $('playerStatus').textContent = 'Deck restored and shuffled.';
+async function undoPlayerAction(){
+  const p = players[0], snapshot = p && p.undoStack[p.undoStack.length - 1];
+  if (!snapshot){ $('playerStatus').textContent = 'There is no deck action to undo.'; return; }
+  const entries = new Map([...p.lib, ...p.drawn].map(entry => [entry.uid, entry]));
+  if ([...snapshot.lib, ...snapshot.drawn].some(id => !entries.has(id))){
+    $('playerStatus').textContent = 'Could not undo: the saved card state is incomplete.';
+    return;
   }
+  if (!await sendPlayerAction('undo')) return;
+  p.undoStack.pop();
+  p.lib = snapshot.lib.map(id => entries.get(id));
+  p.drawn = snapshot.drawn.map(id => entries.get(id));
+  savePlayerSession();
+  renderPlayerGame();
+  $('manipulateDialog').close();
+  $('playerStatus').textContent = snapshot.action === 'draw' || snapshot.action === 'tutor_print'
+    ? 'Last deck action undone. The card that was printed is still printed.'
+    : 'Last deck action undone.';
+}
+function openManipulate(){
+  renderPlayerGame();
+  $('manipulateDialog').showModal();
+}
+function openReturnDialog(){
+  const p = players[0], dialog = $('returnDialog'), select = $('returnCard');
+  $('manipulateDialog').close();
+  select.replaceChildren();
+  for (const entry of p.drawn){
+    const option = document.createElement('option');
+    option.value = String(entry.uid);
+    option.textContent = entry.card.name;
+    select.appendChild(option);
+  }
+  $('returnPosition').max = String(p.lib.length + 1);
+  $('returnPosition').value = '1';
+  $('returnStatus').textContent = p.drawn.length
+    ? `Choose a position from 1 to ${p.lib.length + 1}.`
+    : 'There are no drawn cards available to return.';
+  $('confirmReturn').disabled = !p.drawn.length;
+  dialog.showModal();
+}
+function openTokenDialog(){
+  $('manipulateDialog').close();
+  $('tokenSearch').value = '';
+  $('tokenResults').replaceChildren();
+  $('tokenStatus').textContent = 'Search for a token by name.';
+  $('printSelectedToken').disabled = true;
+  tokenSearchResults = [];
+  $('tokenDialog').showModal();
+  $('tokenSearch').focus();
+}
+async function searchTokens(){
+  const name = $('tokenSearch').value.trim();
+  const results = $('tokenResults'), button = $('searchTokens');
+  if (!name){ $('tokenStatus').textContent = 'Enter a token name to search.'; return; }
+  button.disabled = true;
+  $('printSelectedToken').disabled = true;
+  results.replaceChildren();
+  tokenSearchResults = [];
+  $('tokenStatus').textContent = 'Searching Scryfall...';
+  try {
+    const escapedName = name.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const query = `game:paper t:token name:"${escapedName}"`;
+    const response = await fetch('https://api.scryfall.com/cards/search?q=' + encodeURIComponent(query) + '&unique=art&order=name');
+    const payload = await response.json();
+    if (response.status === 404){
+      $('tokenStatus').textContent = 'No paper tokens matched that name.';
+      return;
+    }
+    if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
+    tokenSearchResults = payload.data.map(card => ({
+      card:trim(card),
+      label:`${card.name} — ${card.set_name} (${card.set.toUpperCase()} ${card.collector_number})`
+    }));
+    for (const [index, result] of tokenSearchResults.entries()){
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = result.label;
+      results.appendChild(option);
+    }
+    $('printSelectedToken').disabled = !tokenSearchResults.length;
+    $('tokenStatus').textContent = tokenSearchResults.length
+      ? `Found ${payload.total_cards} art option(s). Select one to print.${payload.has_more ? ' Refine the search to see more results.' : ''}`
+      : 'No paper tokens matched that name.';
+  } catch (e){
+    $('tokenStatus').textContent = 'Token search failed: ' + e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+async function printSelectedToken(){
+  const index = Number($('tokenResults').value);
+  const result = tokenSearchResults[index];
+  if (!result){ $('tokenStatus').textContent = 'Select a token from the search results.'; return; }
+  $('printSelectedToken').disabled = true;
+  if (await sendPlayerAction('token_print', {card:result.card})){
+    $('tokenStatus').textContent = result.card.name + ' sent to the printer.';
+    $('tokenDialog').close();
+    $('playerStatus').textContent = 'Token sent to the printer.';
+  } else $('printSelectedToken').disabled = false;
+}
+async function returnCardToLibrary(){
+  const p = players[0], uid = Number($('returnCard').value);
+  const drawnIndex = p.drawn.findIndex(entry => entry.uid === uid);
+  if (drawnIndex < 0){ $('returnStatus').textContent = 'Select a card you have drawn.'; return; }
+  const position = Number($('returnPosition').value), maxPosition = p.lib.length + 1;
+  if (!Number.isInteger(position) || position < 1 || position > maxPosition){
+    $('returnStatus').textContent = `Enter a position from 1 to ${maxPosition}.`;
+    return;
+  }
+  if (!await sendPlayerAction('return', {position})) return;
+  recordUndo(p, 'return');
+  const [entry] = p.drawn.splice(drawnIndex, 1);
+  p.lib.splice(p.lib.length - position + 1, 0, entry);
+  savePlayerSession();
+  renderPlayerGame();
+  $('returnDialog').close();
+  $('playerStatus').textContent = `${entry.card.name} returned to position ${position} (1 = top).`;
 }
 function openTutor(i){
   const p = players[i], dialog = $('tutorDialog'), list = $('tutorList');
@@ -961,7 +2113,9 @@ async function tutorPrint(){
   const selected = selectedTutor();
   if (!selected) return;
   if (playerMode && !await sendPlayerAction('tutor_print', {card:selected.card.card})) return;
+  if (playerMode) recordUndo(selected.p, 'tutor_print');
   selected.p.lib.splice(selected.index, 1);
+  if (playerMode) selected.p.drawn.push(selected.card);
   $('tutorDialog').close();
   if (playerMode){
     savePlayerSession();
@@ -978,6 +2132,7 @@ async function tutorPlace(){
     return;
   }
   if (playerMode && !await sendPlayerAction('tutor_place', {card_name:selected.card.card.name, position})) return;
+  if (playerMode) recordUndo(selected.p, 'tutor_place');
   const card = selected.p.lib.splice(selected.index, 1)[0];
   selected.p.lib.splice(selected.p.lib.length - position + 1, 0, card);
   $('tutorDialog').close();
@@ -998,21 +2153,72 @@ $('connect').onclick = async () => {
   try { await transport.connect(); log('Connected.'); } catch (e){ log('CONNECT ERROR: ' + e.message); }
   stat();
 };
-$('test').onclick = () => enqueue('test', testReceipt());
+$('test').onclick = testRandomCard;
 $('pause').onclick = () => { paused = !paused; renderQueue(); if (!paused) pump(); };
 $('clearq').onclick = () => { queue.length = 0; renderQueue(); };
 $('hostCreate').onclick = createHostGame;
+$('betaTestDeckBuilder').onclick = startBetaTesterMode;
+$('exitBetaTester').onclick = exitBetaTesterMode;
+$('hostGameMode').onchange = () => {
+  $('hostDraftSetField').hidden = !['draft', 'winston', 'pick_two'].includes($('hostGameMode').value);
+};
 $('hostStart').onclick = startHostGame;
 $('hostEnd').onclick = endHostGame;
 $('copyJoinLink').onclick = copyJoinLink;
 $('playerJoinButton').onclick = joinPlayer;
+$('choosePrinting').onchange = () => {
+  if (players[0]){
+    players[0].choosePrinting = $('choosePrinting').checked;
+    savePlayerSession();
+  }
+};
 $('playerDeckCancel').onclick = cancelNewDeck;
 $('playerSameDeck').onclick = useSameDeck;
 $('playerNewDeck').onclick = chooseNewDeck;
 $('playerDraw').onclick = playerDraw;
-$('playerTutor').onclick = () => openTutor(0);
-$('playerShuffle').onclick = playerShuffle;
-$('playerReset').onclick = playerReset;
+$('submitDraftDeck').onclick = submitDraftDeck;
+$('exportDraftDeckBuild').onclick = () => exportDraftDecklist(true);
+$('exportDraftDeckWaiting').onclick = () => exportDraftDecklist(false);
+$('printingDialog').addEventListener('close', () => {
+  if (printingResolver){
+    const resolve = printingResolver;
+    printingResolver = null;
+    printingCandidates = [];
+    resolve(null);
+  }
+});
+$('confirmPrinting').onclick = () => {
+  const index = Number($('printingOptions').value);
+  settlePrintingChoice(printingCandidates[index]);
+};
+$('cancelPrinting').onclick = () => settlePrintingChoice(null);
+$('playerManipulate').onclick = openManipulate;
+$('openTutor').onclick = () => { $('manipulateDialog').close(); openTutor(0); };
+$('openReturn').onclick = openReturnDialog;
+$('playerUndo').onclick = undoPlayerAction;
+$('playerPrintToken').onclick = openTokenDialog;
+$('playerShuffle').onclick = async () => {
+  $('manipulateDialog').close();
+  await playerShuffle();
+};
+$('closeManipulate').onclick = () => $('manipulateDialog').close();
+$('confirmReturn').onclick = returnCardToLibrary;
+$('closeReturn').onclick = () => $('returnDialog').close();
+$('searchTokens').onclick = searchTokens;
+$('printSelectedToken').onclick = printSelectedToken;
+$('closeToken').onclick = () => $('tokenDialog').close();
+$('tokenSearch').onkeydown = event => {
+  if (event.key === 'Enter'){ event.preventDefault(); searchTokens(); }
+};
+$('tokenSearch').oninput = () => {
+  tokenSearchResults = [];
+  $('tokenResults').replaceChildren();
+  $('printSelectedToken').disabled = true;
+  $('tokenStatus').textContent = 'Search for a token by name.';
+};
+$('tokenResults').onchange = () => {
+  $('printSelectedToken').disabled = !tokenSearchResults.length;
+};
 $('tutorFind').onclick = findTutorCard;
 $('tutorPrint').onclick = tutorPrint;
 $('tutorPlace').onclick = tutorPlace;
