@@ -22,17 +22,23 @@ The current local setup still works without these environment variables: run `py
 
 ## Art selection and preview
 
-Art mode is enabled by default. The app looks up card names through Scryfall and uses the returned card's artwork. It tries each face's `art_crop` image first, then `normal`, `large`, and `small`, moving to the next available image if one fails to load. Art mode converts the selected image to grayscale, adjusts contrast and exposure, sharpens it, and dithers it for the thermal printer. In the on-screen paper preview, the receipt is rendered at full width with the original artwork displayed alongside it; the original is not included in the print job.
+Art mode is enabled by default. The app looks up card names through Scryfall and uses the returned card's artwork. It tries each face's `art_crop` image first, then `normal`, `large`, and `small`, moving to the next available image if one fails to load. Art mode converts the selected image to grayscale and applies Atkinson error-diffusion dithering. The **Shadow lift** control lightens darker tones while preserving highlights; **Image detail** can reduce the effective detail to about 101 dpi while keeping the printed image dimensions. Half detail uses ESC/POS 2x raster scaling, which may not be supported by all firmware. For the PT-210's small receive buffer, raster data is sent as 24-row strips with pauses between strips and 20 ms BLE write pacing; the printer's documented write characteristic is preferred when available. The on-screen paper preview shows the rasterized artwork alongside the original; only the rasterized image is included in the print job. Lines that appear on paper but not in the raster preview may indicate a printhead, paper, or power issue that image processing cannot correct.
 
-The printer's **Test print** button fetches a random paper Magic card from Scryfall and sends its normal card receipt through the selected printer or on-screen preview. Art mode applies to this test as well.
+The printer's **Test print** button fetches a random paper Magic card from Scryfall. To test a particular card, enter its name and use **Print named card**. Both send a normal card receipt through the selected printer or on-screen preview. Art mode applies to these tests as well.
 
 ## Player deck controls
 
-The host chooses Regular, Commander, or Draft when creating a lobby; players cannot change the format. During a game, players use **Draw** or **Manipulate Deck** (Tutor, Return, Undo, and Shuffle), with **Print Token** as a separate control. Return selects from cards previously drawn and inserts one at a chosen position, where 1 is the top. Undo restores the previous library/drawn-card state for the last deck action; it cannot undo a card already printed. Deck zones and undo history stay on the player's device. Draw, Tutor, and token print requests send the needed card data through the relay; Return and Undo events don't include card names, and the shared action feed reports generic actions.
+The host chooses Regular, Commander, or Draft when creating a lobby; players cannot change the format. During a game, players use **Draw** or **Manipulate Deck** (Tutor, Return, add a card, Cascade, Undo, and Shuffle), with **Print Token** and **Counters & designations** as separate controls. Return selects from cards previously drawn and inserts one at the top, bottom, or a numbered position from either end. Undo restores the previous library/drawn-card state for the last deck action; it cannot undo a card already printed. Deck zones and undo history stay on the player's device. Draw, Tutor, Cascade casts, and token print requests send the needed card data through the relay; Return, Add card, and Undo events don't include card names, and the shared action feed reports generic actions.
 
 ## Card printings
 
-Cards without a printing specified in the decklist resolve to their oldest paper printing on Scryfall. Decklists that include a set and collector number, such as `1 Sol Ring (CMM) 396`, use that exact printing. Players can also enable **Choose a printing on each Draw** to pick among the card's paper printings before sending it to the printer.
+Cards without a printing specified in the decklist resolve to their oldest paper printing on Scryfall. Decklists that include a set and collector number, such as `1 Sol Ring (CMM) 396`, use that exact printing. Players can also enable **Choose a printing on each Draw** to pick among the card's paper printings before sending it to the printer. **Resolve Cascade** checks the selected Cascade spell's mana value, reveals from the top until it finds an eligible nonland card, and offers to cast it for free or decline it. Uncast revealed cards are randomized onto the bottom. Scryfall mana values handle split cards, modal double-faced cards, and X costs.
+
+The return dialog supports the top, bottom, Nth-from-top, and Nth-from-bottom positions; out-of-range numbers clamp to the nearest end. **Add card to library** searches Scryfall by name and can mark outside cards as borrowed so they are removed from the tracked deck when the game ends. The player view also has printable +1/+1, +5/+5, and +10/+10 counters, a Monarch reminder, and the named Role tokens.
+
+## Non-MTG functions
+
+The host can open **Non-MTG functions** to print an uploaded photo or a daily digest of New York Times homepage headlines and brief summaries from its public RSS feed. The app does not reproduce full newspaper articles.
 
 ## Commander deck setup
 

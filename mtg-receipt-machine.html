@@ -32,13 +32,16 @@ small,.muted{color:#666}
   .print-preview-row{flex-wrap:wrap}
   .original-art-panel{width:min(250px,100%);flex:initial;min-width:0}
 }
-#tutorDialog,#manipulateDialog,#returnDialog,#tokenDialog,#printingDialog{width:min(520px,calc(100% - 24px));border:1px solid #aaa;border-radius:8px;padding:16px}
-#tutorDialog::backdrop,#manipulateDialog::backdrop,#returnDialog::backdrop,#tokenDialog::backdrop,#printingDialog::backdrop{background:rgba(0,0,0,.4)}
-#tutorDialog label,#returnDialog label,#tokenDialog label{display:block;margin:10px 0 4px}
-#tutorDialog input,#returnDialog input,#returnDialog select,#tokenDialog input,#tokenResults{font:inherit;padding:6px;width:100%}
+#tutorDialog,#manipulateDialog,#returnDialog,#tokenDialog,#printingDialog,#cascadeDialog,#addCardDialog,#counterDialog{width:min(520px,calc(100% - 24px));border:1px solid #aaa;border-radius:8px;padding:16px}
+#tutorDialog::backdrop,#manipulateDialog::backdrop,#returnDialog::backdrop,#tokenDialog::backdrop,#printingDialog::backdrop,#cascadeDialog::backdrop,#addCardDialog::backdrop,#counterDialog::backdrop{background:rgba(0,0,0,.4)}
+#tutorDialog label,#returnDialog label,#tokenDialog label,#cascadeDialog label,#addCardDialog label{display:block;margin:10px 0 4px}
+#tutorDialog input,#returnDialog input,#returnDialog select,#tokenDialog input,#tokenResults,#cascadeDialog select,#addCardDialog input{font:inherit;padding:6px;width:100%}
 #tokenResults{margin-top:8px;max-height:220px}
 .tutor-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .manipulate-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool-panel{display:grid;gap:8px}
+.counter-actions{display:flex;flex-wrap:wrap;gap:6px}
+.counter-actions button{border:3px solid #111;font-weight:800}
 .draft-pack{display:grid;gap:8px}
 .draft-card{width:100%;margin:0;text-align:left;background:#fff;padding:10px}
 .draft-card.selected{border:2px solid #2459a6;background:#eef4ff}
@@ -69,13 +72,27 @@ small,.muted{color:#666}
     <select id="tsel"></select>
     <button id="connect">Connect</button>
     <button id="test">Test print</button>
+    <input id="testCardName" type="text" placeholder="Test-print a card by name">
+    <button id="testNamedCard">Print named card</button>
     <span id="tstat" class="muted"></span>
     <div>
       Queue: <b id="qcount">0</b> job(s)
       <button id="pause">Pause</button><button id="clearq">Clear queue</button>
       <label><input type="checkbox" id="artmode" checked> art mode (include grayscale art)</label>
+      <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">64</span></label>
+      <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="64">
+      <label for="imageResolution">Image detail</label>
+      <select id="imageResolution">
+        <option value="1">Full (203 dpi)</option>
+        <option value="0.5">Half detail (approx. 101 dpi; 2x raster)</option>
+      </select>
+      <small>Half detail uses ESC/POS 2x raster scaling; firmware support can vary.</small>
     </div>
     <div id="log"></div>
+  </section>
+
+  <section>
+    <button id="openNonMtg">Non-MTG functions</button>
   </section>
 
   <section>
@@ -166,6 +183,7 @@ small,.muted{color:#666}
       <button id="playerDraw">Draw</button>
       <button id="playerManipulate">Manipulate Deck</button>
       <button id="playerPrintToken">Print Token</button>
+      <button id="playerCounters">Counters &amp; designations</button>
     </div>
     <p id="playerStatus" class="muted" role="status"></p>
   </section>
@@ -211,6 +229,8 @@ small,.muted{color:#666}
   <div class="manipulate-actions">
     <button id="openTutor" type="button">Tutor</button>
     <button id="openReturn" type="button">Return card to library</button>
+    <button id="openAddCard" type="button">Add card to library</button>
+    <button id="openCascade" type="button">Resolve Cascade</button>
     <button id="playerUndo" type="button">Undo last action</button>
     <button id="playerShuffle" type="button">Shuffle</button>
   </div>
@@ -218,6 +238,96 @@ small,.muted{color:#666}
     <button id="closeManipulate" type="button">Close</button>
   </div>
 </dialog>
+
+<dialog id="addCardDialog">
+  <h2>Add a card to the library</h2>
+  <p class="muted">Search for a paper printing. Cards added from outside the deck can be marked to leave your deck when the game ends.</p>
+  <label for="addCardName">Card name</label>
+  <input id="addCardName" type="text" autocomplete="off" placeholder="For example: Sol Ring">
+  <label for="addCardPositionMode">Position in library</label>
+  <select id="addCardPositionMode">
+    <option value="top">Top</option>
+    <option value="bottom">Bottom</option>
+    <option value="top_n">Nth from top</option>
+    <option value="bottom_n">Nth from bottom</option>
+  </select>
+  <input id="addCardPosition" type="number" min="1" step="1" value="1" aria-label="Library position">
+  <label><input id="addCardBorrowed" type="checkbox" checked> Borrowed (remove at game end)</label>
+  <p id="addCardStatus" class="muted" role="status"></p>
+  <div class="tutor-actions">
+    <button id="confirmAddCard" type="button">Find and add card</button>
+    <button id="closeAddCard" type="button">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="cascadeDialog">
+  <h2>Resolve Cascade</h2>
+  <p class="muted">Choose a Cascade spell you have drawn. The app checks mana value and card type, including split cards, double-faced cards, and X costs.</p>
+  <label for="cascadeSource">Cascade spell</label>
+  <select id="cascadeSource"></select>
+  <button id="startCascade" type="button">Reveal from library</button>
+  <p id="cascadeStatus" class="muted" role="status"></p>
+  <div id="cascadeResult" hidden>
+    <p id="cascadeRevealed"></p>
+    <p id="cascadeCandidate"></p>
+    <div class="tutor-actions">
+      <button id="cascadeCast" type="button">Cast for free &amp; print</button>
+      <button id="cascadeDecline" type="button">Decline and put on bottom</button>
+    </div>
+  </div>
+  <div class="tutor-actions">
+    <button id="closeCascade" type="button">Close</button>
+  </div>
+</dialog>
+
+<dialog id="counterDialog">
+  <h2>Counters &amp; designations</h2>
+  <p class="muted">Counter slips do not include a player tag.</p>
+  <h3>+X/+X counters</h3>
+  <div class="counter-actions">
+    <button type="button" data-counter="+1/+1">+1/+1</button>
+    <button type="button" data-counter="+5/+5">+5/+5</button>
+    <button type="button" data-counter="+10/+10">+10/+10</button>
+  </div>
+  <h3>Designation</h3>
+  <button id="printMonarch" type="button">Monarch</button>
+  <p class="muted">The monarch draws a card at the beginning of their end step. A player who deals combat damage to the monarch becomes the monarch.</p>
+  <h3>Role tokens</h3>
+  <label for="roleType">Role</label>
+  <select id="roleType">
+    <option value="Cursed">Cursed (+1/+1; must attack each combat if able)</option>
+    <option value="Monster">Monster (+1/+1; enchanted creature has trample)</option>
+    <option value="Royal">Royal (+1/+1; ward {1})</option>
+    <option value="Sorcerer">Sorcerer (+1/+1; prowess)</option>
+    <option value="Virtuous">Virtuous +1/+1 for each enchantment you control</option>
+    <option value="Wicked">Wicked (+1/+1; when the Role dies, drain each opponent for 1)</option>
+    <option value="Young Hero">Young Hero (+1/+1; attack at power 3 or less to add a counter)</option>
+  </select>
+  <p class="muted">A creature can have only one Role you control; a new one replaces the old one.</p>
+  <button id="printRole" type="button">Print Role token</button>
+  <div class="tutor-actions"><button id="closeCounters" type="button">Close</button></div>
+</dialog>
+
+<div id="nonMtgView" hidden>
+  <section>
+    <h2>Non-MTG functions</h2>
+    <button id="backToMtg">Back to MTG Machine</button>
+  </section>
+  <section>
+    <h2>Print an uploaded photo</h2>
+    <label for="photoUpload">Choose a photo</label>
+    <input id="photoUpload" type="file" accept="image/*">
+    <button id="printPhoto" type="button">Print photo</button>
+    <p class="muted">The photo is converted to a monochrome receipt image before printing.</p>
+    <p id="photoStatus" class="muted" role="status"></p>
+  </section>
+  <section>
+    <h2>Newspaper of the day</h2>
+    <p class="muted">Print today's New York Times homepage headlines and brief RSS summaries.</p>
+    <button id="printNews" type="button">Fetch and print today's headlines</button>
+    <p id="newsStatus" class="muted" role="status"></p>
+  </section>
+</div>
 
 <dialog id="tokenDialog">
   <h2>Print token</h2>
@@ -259,11 +369,18 @@ small,.muted{color:#666}
 
 <dialog id="returnDialog">
   <h2>Return card to library</h2>
-  <p class="muted">Choose a card you have drawn, then choose its position from the top of your library.</p>
+  <p class="muted">Choose a card you have drawn, then place it at the top, bottom, or a numbered position. Positions outside the library are clamped to the nearest end.</p>
   <label for="returnCard">Card</label>
   <select id="returnCard"></select>
-  <label for="returnPosition">Position in library (1 = top)</label>
-  <input id="returnPosition" type="number" min="1" step="1" value="1">
+  <label for="returnPositionMode">Position</label>
+  <select id="returnPositionMode">
+    <option value="top">Top</option>
+    <option value="bottom">Bottom</option>
+    <option value="top_n">Nth from top</option>
+    <option value="bottom_n">Nth from bottom</option>
+  </select>
+  <input id="returnPosition" type="number" min="1" step="1" value="1" aria-label="Library position">
+  <p id="returnLibraryCount" class="muted"></p>
   <p id="returnStatus" class="muted" role="status"></p>
   <div class="tutor-actions">
     <button id="confirmReturn" type="button">Return to library</button>
@@ -321,9 +438,10 @@ function wrap(s, cols){
   }
   return out;
 }
+const IMAGE_STRIP_ROWS = 24;
 class Receipt {
   constructor(cols = 32){ // 58mm paper, normal font = 384 dots / 12 dots per char = 32 columns
-    this.cols = cols; this.b = []; this.items = [];
+    this.cols = cols; this.b = []; this.items = []; this.imageBreaks = [];
     this.al = 'l'; this.bd = false; this.tl = false;
     this.raw(0x1b, 0x40); // ESC @ : initialize
   }
@@ -333,10 +451,17 @@ class Receipt {
   tall(on){ this.tl = on; return this.raw(0x1d, 0x21, on?1:0); } // GS ! : double height
   image(image){
     const rowBytes = Math.ceil(image.width / 8);
+    const mode = image.printMode || 0;
+    const stripRows = mode === 3 ? IMAGE_STRIP_ROWS / 2 : IMAGE_STRIP_ROWS;
     this.items.push({image: image.preview, original: image.original});
-    this.raw(0x1d, 0x76, 0x30, 0, rowBytes & 0xff, rowBytes >> 8,
-             image.height & 0xff, image.height >> 8);
-    for (const byte of image.bytes) this.b.push(byte);
+    for (let y = 0; y < image.height; y += stripRows){
+      const rows = Math.min(stripRows, image.height - y);
+      this.raw(0x1d, 0x76, 0x30, mode, rowBytes & 0xff, rowBytes >> 8,
+               rows & 0xff, rows >> 8);
+      const start = y * rowBytes, end = (y + rows) * rowBytes;
+      for (let i = start; i < end; i++) this.b.push(image.bytes[i]);
+      this.imageBreaks.push(this.b.length);
+    }
     this.b.push(0x0a);
     return this;
   }
@@ -348,15 +473,20 @@ class Receipt {
   text(s = ''){ for (const l of wrap(ascii(s), this.cols)) this._push(l); return this; }
   rule(ch = '-'){ this._push(ch.repeat(this.cols)); return this; }
   feed(n = 1){ this.raw(0x1b, 0x64, n); for (let i=0;i<n;i++) this.items.push({s:'',al:'l',bd:false,tl:false}); return this; }
-  build(){ return {bytes: new Uint8Array(this.b), items: this.items}; }
+  build(){ return {bytes: new Uint8Array(this.b), items: this.items, imageBreaks:this.imageBreaks}; }
 }
 
 /* ---- Transports: how bytes get to a printer. Swap freely. ---- */
-const CHUNK = 20, DELAY = 20; // BLE writes: small chunks, short pause (tune later)
+const CHUNK = 20, DELAY = 20, RASTER_DELAY = 20;
+const IMAGE_STRIP_DELAY = 50;
 const BLE_SERVICES = [ // common receipt-printer service UUIDs; we log what we find
   '000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2',
   '0000ff00-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb',
   '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+];
+const BLE_WRITE_CHARACTERISTICS = [
+  '49535343-8841-43f4-a8d4-ecbe34729bb3',
+  '0000ff02-0000-1000-8000-00805f9b34fb'
 ];
 const log = m => { $('log').textContent = new Date().toLocaleTimeString() + '  ' + m + '\n' + $('log').textContent; };
 
@@ -414,25 +544,37 @@ const transports = {
       const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
       log('Picked device: ' + (dev.name || '(unnamed)'));
       const srv = await dev.gatt.connect();
-      this.ch = null;
+      const writable = [];
       for (const s of await srv.getPrimaryServices()){
         for (const c of await s.getCharacteristics()){
           const p = ['read','write','writeWithoutResponse','notify'].filter(k => c.properties[k]).join(',');
           log(`service ${s.uuid}  char ${c.uuid}  [${p}]`);
-          if (!this.ch && (c.properties.writeWithoutResponse || c.properties.write)) this.ch = c;
+          if (c.properties.writeWithoutResponse || c.properties.write) writable.push(c);
         }
       }
+      this.ch = BLE_WRITE_CHARACTERISTICS
+        .map(uuid => writable.find(characteristic => characteristic.uuid.toLowerCase() === uuid))
+        .find(Boolean) || writable[0] || null;
       if (!this.ch) throw new Error('Connected, but no writable characteristic found in the known services. Copy the log lines and send them to me.');
       log('Using characteristic ' + this.ch.uuid);
     },
     async send(rc){
       if (!this.ready()) throw new Error('Printer not connected');
-      const d = rc.bytes;
-      for (let i = 0; i < d.length; i += CHUNK){
-        const part = d.slice(i, i + CHUNK);
+      const d = rc.bytes, breaks = rc.imageBreaks || [];
+      const chunkDelay = breaks.length ? RASTER_DELAY : DELAY;
+      let i = 0, nextBreak = 0;
+      while (i < d.length){
+        while (nextBreak < breaks.length && breaks[nextBreak] <= i) nextBreak++;
+        const boundary = nextBreak < breaks.length ? breaks[nextBreak] : d.length;
+        const end = Math.min(i + CHUNK, boundary);
+        const part = d.slice(i, end);
         if (this.ch.properties.writeWithoutResponse) await this.ch.writeValueWithoutResponse(part);
         else await this.ch.writeValueWithResponse(part);
-        await sleep(DELAY);
+        i = end;
+        if (nextBreak < breaks.length && i === boundary){
+          nextBreak++;
+          await sleep(IMAGE_STRIP_DELAY);
+        } else await sleep(chunkDelay);
       }
     }
   }
@@ -524,6 +666,7 @@ const trim = c => {
     collector_number:c.collector_number || '',
     released_at:c.released_at || '',
     rarity:c.rarity || '',
+    mana_value:Number.isFinite(Number(c.cmc)) ? Number(c.cmc) : 0,
     shared_art:sharedArt,
     legalities:c.legalities || {},
     keywords:c.keywords || [],
@@ -727,13 +870,16 @@ function loadArt(url){
         const scale = Math.min(384 / img.naturalWidth, 400 / img.naturalHeight);
         const width = Math.max(1, Math.round(img.naturalWidth * scale));
         const height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const resolutionScale = Number($('imageResolution').value);
+        const workWidth = Math.max(1, Math.round(width * resolutionScale));
+        const workHeight = Math.max(1, Math.round(height * resolutionScale));
         const canvas = document.createElement('canvas');
-        canvas.width = width; canvas.height = height;
+        canvas.width = workWidth; canvas.height = workHeight;
         const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        const pixels = ctx.getImageData(0, 0, width, height).data;
-        const gray = new Float32Array(width * height), histogram = new Uint32Array(256);
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, workWidth, workHeight);
+        ctx.drawImage(img, 0, 0, workWidth, workHeight);
+        const pixels = ctx.getImageData(0, 0, workWidth, workHeight).data;
+        const gray = new Float32Array(workWidth * workHeight), histogram = new Uint32Array(256);
         for (let i = 0; i < gray.length; i++){
           const p = i * 4;
           const value = Math.round(0.2126 * pixels[p] + 0.7152 * pixels[p+1] + 0.0722 * pixels[p+2]);
@@ -749,67 +895,67 @@ function loadArt(url){
           return 255;
         };
         const low = percentile(0.02), high = Math.max(low + 1, percentile(0.98));
-        for (let i = 0; i < gray.length; i++) gray[i] = Math.max(0, Math.min(255, (gray[i] - low) * 255 / (high - low)));
-
-        const meanAt = gamma => {
-          let sum = 0;
-          for (const value of gray) sum += Math.pow(value / 255, gamma) * 255;
-          return sum / gray.length;
-        };
-        let gamma = 0.5;
-        if (meanAt(gamma) < 140){
-          let lower = 0.25, upper = gamma;
-          for (let i = 0; i < 8; i++){
-            const middle = (lower + upper) / 2;
-            if (meanAt(middle) < 140) upper = middle;
-            else lower = middle;
-          }
-          gamma = (lower + upper) / 2;
+        const shadowLift = Number($('imageShadowLift').value);
+        for (let i = 0; i < gray.length; i++){
+          const value = Math.max(0, Math.min(255, (gray[i] - low) * 255 / (high - low)));
+          gray[i] = value < 128
+            ? value + shadowLift * (1 - value / 128)
+            : value;
         }
 
-        const rowBytes = Math.ceil(width / 8), bytes = new Uint8Array(rowBytes * height);
-        let current = new Float32Array(width + 2), next = new Float32Array(width + 2);
-        for (let y = 0; y < height; y++){
-          for (let x = 0; x < width; x++){
-            const i = y * width + x, center = gray[i];
-            let blur = center * 4;
-            for (let dy = -1; dy <= 1; dy++){
-              for (let dx = -1; dx <= 1; dx++){
-                if (!dx && !dy) continue;
-                const weight = dx && dy ? 1 : 2;
-                const sx = Math.max(0, Math.min(width - 1, x + dx));
-                const sy = Math.max(0, Math.min(height - 1, y + dy));
-                blur += gray[sy * width + sx] * weight;
-              }
-            }
-            const sharpened = Math.max(0, Math.min(255, center + (center - blur / 16) * 0.35));
-            const corrected = Math.pow(sharpened / 255, gamma) * 255;
+        const workRowBytes = Math.ceil(workWidth / 8);
+        const workBytes = new Uint8Array(workRowBytes * workHeight);
+        let current = new Float32Array(workWidth + 2);
+        let next = new Float32Array(workWidth + 2);
+        let nextTwo = new Float32Array(workWidth + 2);
+        for (let y = 0; y < workHeight; y++){
+          const reverse = y % 2 === 1;
+          for (let step = 0; step < workWidth; step++){
+            const x = reverse ? workWidth - step - 1 : step;
+            const corrected = gray[y * workWidth + x];
             const value = Math.max(0, Math.min(255, corrected + current[x+1]));
             const quantized = value < 128 ? 0 : 255;
             const error = value - quantized;
-            if (quantized === 0) bytes[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
-            current[x+2] += error * 7 / 16;
-            next[x] += error * 3 / 16;
-            next[x+1] += error * 5 / 16;
-            next[x+2] += error / 16;
+            if (quantized === 0) workBytes[y * workRowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+            const direction = reverse ? -1 : 1;
+            if (x + direction >= 0 && x + direction < workWidth)
+              current[x + direction + 1] += error / 8;
+            if (x + 2 * direction >= 0 && x + 2 * direction < workWidth)
+              current[x + 2 * direction + 1] += error / 8;
+            if (x - direction >= 0 && x - direction < workWidth)
+              next[x - direction + 1] += error / 8;
+            next[x + 1] += error / 8;
+            if (x + direction >= 0 && x + direction < workWidth)
+              next[x + direction + 1] += error / 8;
+            nextTwo[x + 1] += error / 8;
           }
-          current = next; next = new Float32Array(width + 2);
+          current = next;
+          next = nextTwo;
+          nextTwo = new Float32Array(workWidth + 2);
         }
         const previewCanvas = document.createElement('canvas');
         previewCanvas.width = width; previewCanvas.height = height;
         const previewCtx = previewCanvas.getContext('2d');
         const preview = previewCtx.createImageData(width, height);
         for (let y = 0; y < height; y++){
+          const sourceY = Math.min(workHeight - 1, Math.floor(y * workHeight / height));
           for (let x = 0; x < width; x++){
-            const p = (y * width + x) * 4;
-            const black = bytes[y * rowBytes + (x >> 3)] & (0x80 >> (x & 7));
-            const shade = black ? 0 : 255;
+            const sourceX = Math.min(workWidth - 1, Math.floor(x * workWidth / width));
+            const black = workBytes[sourceY * workRowBytes + (sourceX >> 3)] & (0x80 >> (sourceX & 7));
+            const p = (y * width + x) * 4, shade = black ? 0 : 255;
             preview.data[p] = preview.data[p+1] = preview.data[p+2] = shade;
             preview.data[p+3] = 255;
           }
         }
         previewCtx.putImageData(preview, 0, 0);
-        resolve({width, height, bytes, original:url, preview:previewCanvas.toDataURL('image/png')});
+        resolve({
+          width:workWidth,
+          height:workHeight,
+          bytes:workBytes,
+          printMode:resolutionScale < 1 ? 3 : 0,
+          original:url,
+          preview:previewCanvas.toDataURL('image/png')
+        });
       } catch (e){ reject(new Error('Could not convert card art: ' + e.message)); }
     };
     img.onerror = () => reject(new Error('Could not load card art image.'));
@@ -855,11 +1001,97 @@ async function testRandomCard(){
     button.disabled = false;
   }
 }
+async function queueNamedCardTest(){
+  const name = $('testCardName').value.trim(), button = $('testNamedCard');
+  if (!name){ log('Enter a card name for the test print.'); return; }
+  button.disabled = true;
+  try {
+    const response = await fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(name) + '&game=paper');
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
+    const card = trim(payload), art = await cardArt(card);
+    enqueue('Test: ' + card.name, cardReceipt(card, 'TEST PRINT', art));
+    log('Queued named card test: ' + card.name);
+  } catch (e){ log('NAMED CARD TEST ERROR: ' + e.message); }
+  finally { button.disabled = false; }
+}
+function counterReceipt(label, reminder = ''){
+  const receipt = new Receipt();
+  receipt.align('c').bold(true).tall(true).rule('=').text(label).tall(false).rule('=').bold(false);
+  if (reminder) receipt.text(reminder);
+  receipt.feed(3);
+  return receipt.build();
+}
+function printCounter(label, reminder = ''){
+  enqueue(label, counterReceipt(label, reminder));
+}
+function printSelectedRole(){
+  const role = $('roleType').value;
+  const reminders = {
+    'Cursed':'Enchanted creature gets +1/+1 and must attack each combat if able.',
+    'Monster':'Enchanted creature gets +1/+1 and trample.',
+    'Royal':'Enchanted creature gets +1/+1 and ward {1}.',
+    'Sorcerer':'Enchanted creature gets +1/+1 and prowess.',
+    'Virtuous':'Enchanted creature gets +1/+1 for each enchantment you control.',
+    'Wicked':'Enchanted creature gets +1/+1. When this Role goes to the graveyard from the battlefield, each opponent loses 1 life and you gain 1 life.',
+    'Young Hero':'Enchanted creature gets +1/+1. If it attacks at power 3 or less, put a +1/+1 counter on it.'
+  };
+  printCounter(`${role} Role`, reminders[role]);
+}
+async function printUploadedPhoto(){
+  const file = $('photoUpload').files[0], button = $('printPhoto');
+  if (!file){ $('photoStatus').textContent = 'Choose a photo first.'; return; }
+  button.disabled = true;
+  $('photoStatus').textContent = 'Preparing photo for the printer...';
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read the selected photo.'));
+      reader.readAsDataURL(file);
+    });
+    const image = await loadArt(dataUrl);
+    const receipt = new Receipt();
+    receipt.align('c').bold(true).text('PHOTO').bold(false).image(image).feed(3);
+    enqueue('Photo: ' + file.name, receipt.build());
+    $('photoStatus').textContent = 'Photo queued for printing.';
+  } catch (e){ $('photoStatus').textContent = 'Could not print photo: ' + e.message; }
+  finally { button.disabled = false; }
+}
+async function printDailyNews(){
+  const button = $('printNews');
+  button.disabled = true;
+  $('newsStatus').textContent = 'Fetching today’s New York Times headlines...';
+  try {
+    const payload = await api('/api/news');
+    const receipt = new Receipt();
+    receipt.align('c').bold(true).text(payload.title || 'New York Times').bold(false);
+    receipt.align('c').text(payload.date || new Date().toLocaleDateString()).align('l').rule();
+    for (const item of payload.items){
+      receipt.bold(true).text(item.title).bold(false);
+      if (item.summary) receipt.text(item.summary);
+      receipt.feed(1);
+    }
+    receipt.feed(3);
+    enqueue('New York Times headlines', receipt.build());
+    $('newsStatus').textContent = `Queued ${payload.items.length} headline(s).`;
+  } catch (e){ $('newsStatus').textContent = 'Could not fetch headlines: ' + e.message; }
+  finally { button.disabled = false; }
+}
+function showNonMtg(){
+  $('hostView').hidden = true;
+  $('nonMtgView').hidden = false;
+}
+function showMtg(){
+  $('nonMtgView').hidden = true;
+  $('hostView').hidden = false;
+}
 const hostStorageKey = 'mtg-machine-host';
 const playerStorageKey = () => 'mtg-machine-player-' + gameCode;
 const clientStorageKey = () => 'mtg-machine-client-' + gameCode;
 let playerSeat = 0, remotePrintChain = Promise.resolve();
 let tokenSearchResults = [];
+let cascadePending = null;
 
 function renderHostState(state){
   players = state.players.map(p => ({id:p.id, name:p.name, seat:p.seat, ready:p.ready}));
@@ -919,6 +1151,8 @@ const activityDescriptions = {
   draw:'drew a card',
   tutor_print:'tutored and printed a card',
   token_print:'printed a token',
+  cascade:'resolved Cascade',
+  add_to_library:'added a card to their library',
   tutor_place:'reordered a card in their library',
   return:'returned a card to their library',
   undo:'undid their last deck action',
@@ -942,9 +1176,13 @@ function appendActivity(containerId, items){
 function handleHostEvent(event){
   const index = players.findIndex(p => p.id === event.player_id);
   if (index < 0){ log('ACTION ERROR: Player is not in the current lobby.'); return; }
-  if (event.action === 'draw' || event.action === 'tutor_print' || event.action === 'token_print'){
+  if (event.action === 'draw' || event.action === 'tutor_print' || event.action === 'token_print' || event.action === 'cascade' && event.card){
     remotePrintChain = remotePrintChain.then(() => printCard(index, {card:event.card}))
       .catch(e => log('PRINT ERROR: ' + e.message));
+  } else if (event.action === 'cascade'){
+    log(`${event.player_name} resolved Cascade without casting a card.`);
+  } else if (event.action === 'add_to_library'){
+    log(`${event.player_name} added a card to their library at position ${event.position}.`);
   } else if (event.action === 'tutor_place'){
     log(`${event.player_name} placed ${event.card_name} at library position ${event.position}.`);
   } else if (event.action === 'return'){
@@ -1206,6 +1444,8 @@ function renderPlayerGame(){
   $('playerPrintToken').disabled = playerBusy;
   $('openTutor').disabled = playerBusy || !p.lib.length;
   $('openReturn').disabled = playerBusy || !p.drawn.length;
+  $('openAddCard').disabled = playerBusy;
+  $('openCascade').disabled = playerBusy || !p.drawn.some(entry => hasCascade(entry.card));
   $('playerUndo').disabled = playerBusy || !p.undoStack.length;
   $('playerShuffle').disabled = playerBusy || p.lib.length < 2;
 }
@@ -1386,7 +1626,10 @@ async function restorePlayerSession(){
     restorePlayerZones(session.player);
     players = [session.player];
     const state = await api('/api/player/state?token=' + encodeURIComponent(playerToken));
-    if (state.ended) throw new Error('The host ended this game.');
+    if (state.ended){
+      const removed = removeBorrowedCardsAtGameEnd();
+      throw new Error(`The host ended this game.${removed ? ` Removed ${removed} borrowed card(s) from your tracked deck.` : ''}`);
+    }
     playerGameMode = state.game_mode;
     playerDraftFormat = state.draft_format || playerDraftFormat;
     playerRound = state.round;
@@ -1458,13 +1701,25 @@ function cancelNewDeck(){
   $('playerJoin').hidden = true;
   $('playerWaiting').hidden = false;
 }
+function removeBorrowedCardsAtGameEnd(){
+  const p = players[0];
+  if (!p) return 0;
+  const count = [...p.lib, ...p.drawn].filter(entry => entry.borrowed).length;
+  p.lib = p.lib.filter(entry => !entry.borrowed);
+  p.drawn = p.drawn.filter(entry => !entry.borrowed);
+  p.undoStack = [];
+  savePlayerSession();
+  return count;
+}
 async function pollPlayerState(){
   if (!playerToken || playerPolling) return;
   playerPolling = true;
   try {
     const state = await api('/api/player/state?token=' + encodeURIComponent(playerToken));
     if (state.ended){
-      $('waitingStatus').textContent = 'The host ended this game.';
+      const removed = removeBorrowedCardsAtGameEnd();
+      $('waitingStatus').textContent = `The host ended this game.${removed ? ` Removed ${removed} borrowed card(s) from your tracked deck.` : ''}`;
+      $('playerStatus').textContent = $('waitingStatus').textContent;
       playerToken = '';
       sessionStorage.removeItem(playerStorageKey());
       return;
@@ -1979,11 +2234,178 @@ function openReturnDialog(){
   }
   $('returnPosition').max = String(p.lib.length + 1);
   $('returnPosition').value = '1';
+  $('returnPositionMode').value = 'top';
+  $('returnPosition').hidden = true;
+  $('returnLibraryCount').textContent = `Library: ${p.lib.length} cards.`;
   $('returnStatus').textContent = p.drawn.length
-    ? `Choose a position from 1 to ${p.lib.length + 1}.`
+    ? 'Choose a position for the card in your library.'
     : 'There are no drawn cards available to return.';
   $('confirmReturn').disabled = !p.drawn.length;
   dialog.showModal();
+}
+function libraryInsertionIndex(libraryLength, mode, rawPosition){
+  if (mode === 'top') return libraryLength;
+  if (mode === 'bottom') return 0;
+  const maxPosition = libraryLength + 1;
+  const parsed = Number(rawPosition);
+  const position = Number.isFinite(parsed) ? Math.min(maxPosition, Math.max(1, Math.trunc(parsed))) : 1;
+  return mode === 'bottom_n' ? position - 1 : libraryLength - position + 1;
+}
+function openAddCardDialog(){
+  $('manipulateDialog').close();
+  $('addCardName').value = '';
+  $('addCardPositionMode').value = 'top';
+  $('addCardPosition').value = '1';
+  $('addCardPosition').hidden = true;
+  $('addCardBorrowed').checked = true;
+  $('addCardStatus').textContent = `Library: ${players[0].lib.length} cards.`;
+  $('addCardDialog').showModal();
+  $('addCardName').focus();
+}
+async function lookupNamedPaperCard(name){
+  const response = await fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(name) + '&game=paper');
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
+  return trim(payload);
+}
+async function addCardToLibrary(){
+  const p = players[0], name = $('addCardName').value.trim(), button = $('confirmAddCard');
+  if (!name){ $('addCardStatus').textContent = 'Enter a card name.'; return; }
+  button.disabled = true;
+  $('addCardStatus').textContent = 'Finding a paper printing...';
+  try {
+    const card = await lookupNamedPaperCard(name);
+    const mode = $('addCardPositionMode').value;
+    const position = Number($('addCardPosition').value);
+    if (mode.endsWith('_n') && (!Number.isInteger(position) || position < 1)){
+      throw new Error('Enter a positive whole-number library position.');
+    }
+    if (!await sendPlayerAction('add_to_library', {position:mode === 'top' ? p.lib.length + 1 : mode === 'bottom' ? 1 : position})) return;
+    recordUndo(p, 'add_to_library');
+    const entry = {uid:++uid, card, borrowed:$('addCardBorrowed').checked};
+    p.lib.splice(libraryInsertionIndex(p.lib.length, mode, position), 0, entry);
+    savePlayerSession();
+    renderPlayerGame();
+    $('addCardDialog').close();
+    $('playerStatus').textContent = `${card.name} added to the ${mode === 'top' ? 'top' : mode === 'bottom' ? 'bottom' : `position ${position}`} of your library${entry.borrowed ? ' as a borrowed card' : ''}.`;
+  } catch (e){ $('addCardStatus').textContent = 'Could not add card: ' + e.message; }
+  finally { button.disabled = false; }
+}
+function hasCascade(card){
+  return (card.keywords || []).some(keyword => keyword.toLocaleLowerCase() === 'cascade') ||
+    (card.faces || []).some(face => /\bcascade\b/i.test(face.oracle_text || ''));
+}
+function openCascadeDialog(){
+  $('manipulateDialog').close();
+  const select = $('cascadeSource');
+  select.replaceChildren();
+  const sources = players[0].drawn.filter(entry => hasCascade(entry.card));
+  for (const entry of sources){
+    const option = document.createElement('option');
+    option.value = String(entry.uid);
+    option.textContent = `${entry.card.name} (mana value ${entry.card.mana_value})`;
+    select.appendChild(option);
+  }
+  $('startCascade').disabled = !sources.length;
+  $('cascadeResult').hidden = true;
+  $('cascadeStatus').textContent = sources.length
+    ? 'Choose the spell that triggered Cascade.'
+    : 'No drawn cards with Cascade are available.';
+  cascadePending = null;
+  $('cascadeDialog').showModal();
+}
+async function ensureManaValues(entries){
+  const missing = entries.filter(entry => !Number.isFinite(Number(entry.card.mana_value)));
+  if (!missing.length) return;
+  const unique = [...new Map(missing.map(entry => [
+    entry.card.id || `${entry.card.name}:${entry.card.set}:${entry.card.collector_number}`,
+    entry.card
+  ])).values()];
+  const cardsById = new Map(), cardsByName = new Map();
+  for (let offset = 0; offset < unique.length; offset += 75){
+    const batch = unique.slice(offset, offset + 75);
+    const response = await fetch('https://api.scryfall.com/cards/collection', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({identifiers:batch.map(card => card.id
+        ? {id:card.id}
+        : {set:card.set, collector_number:card.collector_number})})
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
+    for (const card of payload.data || []){
+      const trimmed = trim(card);
+      if (trimmed.id) cardsById.set(trimmed.id, trimmed);
+      cardsByName.set(trimmed.name.toLocaleLowerCase(), trimmed);
+    }
+    if (offset + 75 < unique.length) await sleep(110);
+  }
+  for (const entry of missing){
+    const card = cardsById.get(entry.card.id) || cardsByName.get(entry.card.name.toLocaleLowerCase());
+    if (card) entry.card.mana_value = card.mana_value;
+  }
+  if (missing.some(entry => !Number.isFinite(Number(entry.card.mana_value)))){
+    throw new Error('Could not load mana values for every card in the library.');
+  }
+}
+async function startCascade(){
+  const p = players[0], uid = Number($('cascadeSource').value);
+  const source = p.drawn.find(entry => entry.uid === uid);
+  if (!source){ $('cascadeStatus').textContent = 'Choose a valid Cascade spell.'; return; }
+  $('startCascade').disabled = true;
+  $('cascadeStatus').textContent = 'Checking card mana values...';
+  try { await ensureManaValues([source, ...p.lib]); }
+  catch (e){
+    $('cascadeStatus').textContent = 'Could not resolve Cascade: ' + e.message;
+    $('startCascade').disabled = false;
+    return;
+  }
+  $('startCascade').disabled = false;
+  const sourceManaValue = Number(source.card.mana_value);
+  const revealed = [];
+  let candidate = null;
+  for (let i = p.lib.length - 1; i >= 0; i--){
+    const entry = p.lib[i];
+    revealed.push(entry);
+    const face = entry.card.faces && entry.card.faces[0];
+    const isLand = /\bland\b/i.test(face && face.type_line || '');
+    const manaValue = Number(entry.card.mana_value);
+    if (!isLand && Number.isFinite(manaValue) && manaValue < sourceManaValue){
+      candidate = entry;
+      break;
+    }
+  }
+  cascadePending = {p, source, revealed, candidate};
+  $('cascadeRevealed').textContent = revealed.length
+    ? `Revealed ${revealed.length}: ${revealed.map(entry => entry.card.name).join(', ')}`
+    : 'The library is empty; no cards were revealed.';
+  $('cascadeCandidate').textContent = candidate
+    ? `Eligible card: ${candidate.card.name} (mana value ${candidate.card.mana_value}).`
+    : 'No eligible nonland card was found. All revealed cards will be randomized onto the bottom.';
+  $('cascadeCast').hidden = !candidate;
+  $('cascadeResult').hidden = false;
+  $('cascadeStatus').textContent = '';
+}
+async function finishCascade(cast){
+  const pending = cascadePending;
+  if (!pending) return;
+  const {p, revealed, candidate} = pending;
+  if (cast && !candidate) return;
+  const accepted = await sendPlayerAction('cascade', cast ? {card:candidate.card} : {});
+  if (!accepted) return;
+  recordUndo(p, 'cascade');
+  p.lib.splice(p.lib.length - revealed.length, revealed.length);
+  const toBottom = revealed.filter(entry => !cast || entry.uid !== candidate.uid);
+  shuffle(toBottom);
+  p.lib.unshift(...toBottom);
+  if (cast) p.drawn.push(candidate);
+  savePlayerSession();
+  renderPlayerGame();
+  cascadePending = null;
+  $('cascadeDialog').close();
+  $('playerStatus').textContent = cast
+    ? `Cascade found ${candidate.card.name}; it was cast for free and sent to the printer.`
+    : 'Cascade resolved. Revealed cards were randomized onto the bottom of the library.';
 }
 function openTokenDialog(){
   $('manipulateDialog').close();
@@ -2049,19 +2471,23 @@ async function returnCardToLibrary(){
   const p = players[0], uid = Number($('returnCard').value);
   const drawnIndex = p.drawn.findIndex(entry => entry.uid === uid);
   if (drawnIndex < 0){ $('returnStatus').textContent = 'Select a card you have drawn.'; return; }
-  const position = Number($('returnPosition').value), maxPosition = p.lib.length + 1;
-  if (!Number.isInteger(position) || position < 1 || position > maxPosition){
-    $('returnStatus').textContent = `Enter a position from 1 to ${maxPosition}.`;
+  const mode = $('returnPositionMode').value;
+  const position = Number($('returnPosition').value);
+  if (mode.endsWith('_n') && (!Number.isInteger(position) || position < 1)){
+    $('returnStatus').textContent = 'Enter a positive whole-number library position.';
     return;
   }
-  if (!await sendPlayerAction('return', {position})) return;
+  const index = libraryInsertionIndex(p.lib.length, mode, position);
+  if (!await sendPlayerAction('return', {position:mode === 'top' ? p.lib.length + 1 : mode === 'bottom' ? 1 : Math.min(position, p.lib.length + 1)})) return;
   recordUndo(p, 'return');
   const [entry] = p.drawn.splice(drawnIndex, 1);
-  p.lib.splice(p.lib.length - position + 1, 0, entry);
+  p.lib.splice(index, 0, entry);
   savePlayerSession();
   renderPlayerGame();
   $('returnDialog').close();
-  $('playerStatus').textContent = `${entry.card.name} returned to position ${position} (1 = top).`;
+  const location = mode === 'top' ? 'the top' : mode === 'bottom' ? 'the bottom' :
+    `${Math.min(position, p.lib.length)}${mode === 'top_n' ? ' from the top' : ' from the bottom'}`;
+  $('playerStatus').textContent = `${entry.card.name} returned to ${location} of the library.`;
 }
 function openTutor(i){
   const p = players[i], dialog = $('tutorDialog'), list = $('tutorList');
@@ -2154,6 +2580,13 @@ $('connect').onclick = async () => {
   stat();
 };
 $('test').onclick = testRandomCard;
+$('testNamedCard').onclick = queueNamedCardTest;
+$('testCardName').onkeydown = event => {
+  if (event.key === 'Enter'){ event.preventDefault(); queueNamedCardTest(); }
+};
+$('imageShadowLift').oninput = () => {
+  $('imageShadowLiftValue').textContent = $('imageShadowLift').value;
+};
 $('pause').onclick = () => { paused = !paused; renderQueue(); if (!paused) pump(); };
 $('clearq').onclick = () => { queue.length = 0; renderQueue(); };
 $('hostCreate').onclick = createHostGame;
@@ -2197,13 +2630,37 @@ $('openTutor').onclick = () => { $('manipulateDialog').close(); openTutor(0); };
 $('openReturn').onclick = openReturnDialog;
 $('playerUndo').onclick = undoPlayerAction;
 $('playerPrintToken').onclick = openTokenDialog;
+$('playerCounters').onclick = () => $('counterDialog').showModal();
+$('counterDialog').querySelectorAll('[data-counter]').forEach(button => {
+  button.onclick = () => printCounter(button.dataset.counter);
+});
+$('printMonarch').onclick = () => printCounter('MONARCH', 'Draw at the beginning of your end step. Combat damage to you transfers the monarch.');
+$('printRole').onclick = printSelectedRole;
+$('closeCounters').onclick = () => $('counterDialog').close();
 $('playerShuffle').onclick = async () => {
   $('manipulateDialog').close();
   await playerShuffle();
 };
 $('closeManipulate').onclick = () => $('manipulateDialog').close();
 $('confirmReturn').onclick = returnCardToLibrary;
+$('returnPositionMode').onchange = () => {
+  $('returnPosition').hidden = !$('returnPositionMode').value.endsWith('_n');
+};
 $('closeReturn').onclick = () => $('returnDialog').close();
+$('openAddCard').onclick = openAddCardDialog;
+$('confirmAddCard').onclick = addCardToLibrary;
+$('closeAddCard').onclick = () => $('addCardDialog').close();
+$('addCardPositionMode').onchange = () => {
+  $('addCardPosition').hidden = !$('addCardPositionMode').value.endsWith('_n');
+};
+$('openCascade').onclick = openCascadeDialog;
+$('startCascade').onclick = startCascade;
+$('cascadeCast').onclick = () => finishCascade(true);
+$('cascadeDecline').onclick = () => finishCascade(false);
+$('closeCascade').onclick = () => {
+  cascadePending = null;
+  $('cascadeDialog').close();
+};
 $('searchTokens').onclick = searchTokens;
 $('printSelectedToken').onclick = printSelectedToken;
 $('closeToken').onclick = () => $('tokenDialog').close();
@@ -2231,6 +2688,10 @@ $('tutorSearch').oninput = () => {
 $('tutorSearch').onkeydown = e => {
   if (e.key === 'Enter'){ e.preventDefault(); findTutorCard(); }
 };
+$('openNonMtg').onclick = showNonMtg;
+$('backToMtg').onclick = showMtg;
+$('printPhoto').onclick = printUploadedPhoto;
+$('printNews').onclick = printDailyNews;
 window.addEventListener('error', e => log('SCRIPT ERROR: ' + e.message));
 window.addEventListener('unhandledrejection', e => log('ERROR: ' + (e.reason && e.reason.message || e.reason)));
 renderHostHelp(); stat(); renderQueue();

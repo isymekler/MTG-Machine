@@ -1,10 +1,14 @@
+import html
 import json
 import os
+import re
 import secrets
 import socket
 import string
 import threading
 import time
+import urllib.request
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -206,6 +210,34 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(page)
             elif path == "/api/health":
                 self.send_json(200, {"ok": True})
+            elif path == "/api/news":
+                request = urllib.request.Request(
+                    "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+                    headers={"User-Agent": "MTG-Machine/1.0", "Accept": "application/rss+xml, application/xml"},
+                )
+                try:
+                    with urllib.request.urlopen(request, timeout=8) as response:
+                        feed = ET.fromstring(response.read(2 * 1024 * 1024))
+                except (OSError, ET.ParseError) as error:
+                    raise ApiError(502, "Could not fetch the New York Times RSS feed: " + str(error))
+                channel = feed.find("channel")
+                if channel is None:
+                    raise ApiError(502, "The New York Times RSS feed has an unexpected format.")
+                items = []
+                for item in channel.findall("item")[:10]:
+                    title = " ".join((item.findtext("title") or "").split())
+                    summary = item.findtext("description") or ""
+                    summary = html.unescape(re.sub(r"<[^>]*>", " ", summary))
+                    summary = " ".join(summary.split())
+                    if title:
+                        items.append({"title": title[:180], "summary": summary[:500]})
+                if not items:
+                    raise ApiError(502, "The New York Times RSS feed did not contain any headlines.")
+                self.send_json(200, {
+                    "title": channel.findtext("title") or "New York Times",
+                    "date": time.strftime("%B %d, %Y"),
+                    "items": items,
+                })
             elif path == "/api/info":
                 with LOCK:
                     game = self.require_game(self.query_value("game_code"))
@@ -670,7 +702,7 @@ class Handler(BaseHTTPRequestHandler):
                     if time.time() - game["host_seen"] >= 10:
                         raise ApiError(503, "The printer host is offline.")
                     action = str(data.get("action", ""))
-                    if action not in ("draw", "tutor_print", "token_print", "tutor_place", "return", "undo", "shuffle", "reset"):
+                    if action not in ("draw", "tutor_print", "token_print", "cascade", "add_to_library", "tutor_place", "return", "undo", "shuffle", "reset"):
                         raise ApiError(400, "Unknown player action.")
                     event = {
                         "action": action,
@@ -678,12 +710,12 @@ class Handler(BaseHTTPRequestHandler):
                         "player_name": player["name"],
                         "created_at": time.time(),
                     }
-                    if action in ("draw", "tutor_print", "token_print"):
+                    if action in ("draw", "tutor_print", "token_print") or action == "cascade" and "card" in data:
                         card = data.get("card")
                         if not isinstance(card, dict) or not isinstance(card.get("faces"), list):
                             raise ApiError(400, "Print action is missing card data.")
                         event["card"] = card
-                    elif action in ("tutor_place", "return"):
+                    elif action in ("tutor_place", "return", "add_to_library"):
                         try:
                             position = int(data.get("position", 0))
                         except (TypeError, ValueError):
