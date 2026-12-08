@@ -31,8 +31,10 @@ small,.muted{color:#666}
 @media(max-width:440px){
   .print-preview-row{flex-wrap:wrap}
   .original-art-panel{width:min(250px,100%);flex:initial;min-width:0}
+  .state-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 #tutorDialog,#manipulateDialog,#returnDialog,#tokenDialog,#printingDialog,#cascadeDialog,#addCardDialog,#counterDialog{width:min(520px,calc(100% - 24px));border:1px solid #aaa;border-radius:8px;padding:16px}
+#counterDialog{max-height:90vh;overflow:auto}
 #tutorDialog::backdrop,#manipulateDialog::backdrop,#returnDialog::backdrop,#tokenDialog::backdrop,#printingDialog::backdrop,#cascadeDialog::backdrop,#addCardDialog::backdrop,#counterDialog::backdrop{background:rgba(0,0,0,.4)}
 #tutorDialog label,#returnDialog label,#tokenDialog label,#cascadeDialog label,#addCardDialog label{display:block;margin:10px 0 4px}
 #tutorDialog input,#returnDialog input,#returnDialog select,#tokenDialog input,#tokenResults,#cascadeDialog select,#addCardDialog input{font:inherit;padding:6px;width:100%}
@@ -40,8 +42,12 @@ small,.muted{color:#666}
 .tutor-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .manipulate-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tool-panel{display:grid;gap:8px}
-.counter-actions{display:flex;flex-wrap:wrap;gap:6px}
-.counter-actions button{border:3px solid #111;font-weight:800}
+#printSelectedCounter,#printDesignation,#printRole,#printPlayerState{border:3px solid #111;font-weight:800}
+.state-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.state-grid label{display:grid;gap:3px}
+.state-grid input,.state-custom-row input{font:inherit;padding:6px;width:100%}
+.state-custom-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:6px;margin:6px 0}
+.photo-options{display:grid;gap:6px}
 .draft-pack{display:grid;gap:8px}
 .draft-card{width:100%;margin:0;text-align:left;background:#fff;padding:10px}
 .draft-card.selected{border:2px solid #2459a6;background:#eef4ff}
@@ -79,14 +85,16 @@ small,.muted{color:#666}
       Queue: <b id="qcount">0</b> job(s)
       <button id="pause">Pause</button><button id="clearq">Clear queue</button>
       <label><input type="checkbox" id="artmode" checked> art mode (include grayscale art)</label>
-      <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">64</span></label>
-      <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="64">
+      <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">16</span></label>
+      <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="16">
       <label for="imageResolution">Image detail</label>
       <select id="imageResolution">
-        <option value="1">Full (203 dpi)</option>
-        <option value="0.5">Half detail (approx. 101 dpi; 2x raster)</option>
+        <option value="1">Full (203 dpi; one raster command; experimental)</option>
+        <option value="0.5" selected>Half detail (approx. 101 dpi; recommended)</option>
       </select>
       <small>Half detail uses ESC/POS 2x raster scaling; firmware support can vary.</small>
+      <label><input id="pt210AdaptiveGraphics" type="checkbox"> Try PT-210 adaptive-speed graphics (experimental; Full detail only)</label>
+      <small>Uses a vendor-specific command not confirmed for firmware 6001. Leave off unless testing this mode.</small>
     </div>
     <div id="log"></div>
   </section>
@@ -283,15 +291,31 @@ small,.muted{color:#666}
 <dialog id="counterDialog">
   <h2>Counters &amp; designations</h2>
   <p class="muted">Counter slips do not include a player tag.</p>
-  <h3>+X/+X counters</h3>
-  <div class="counter-actions">
-    <button type="button" data-counter="+1/+1">+1/+1</button>
-    <button type="button" data-counter="+5/+5">+5/+5</button>
-    <button type="button" data-counter="+10/+10">+10/+10</button>
+  <h3>Counter printer</h3>
+  <label for="counterPreset">Counter</label>
+  <select id="counterPreset">
+    <option value="1,1">+1/+1</option>
+    <option value="5,5">+5/+5</option>
+    <option value="10,10">+10/+10</option>
+    <option value="custom">Custom +X/+Y</option>
+  </select>
+  <div id="customCounterValues" class="state-grid" hidden>
+    <label>+X <input id="counterX" type="number" step="1" value="1"></label>
+    <label>+Y <input id="counterY" type="number" step="1" value="1"></label>
   </div>
-  <h3>Designation</h3>
-  <button id="printMonarch" type="button">Monarch</button>
-  <p class="muted">The monarch draws a card at the beginning of their end step. A player who deals combat damage to the monarch becomes the monarch.</p>
+  <button id="printSelectedCounter" type="button">Print counter</button>
+  <p id="counterStatus" class="muted" role="status"></p>
+  <h3>Designation printer</h3>
+  <label for="designationType">Designation</label>
+  <select id="designationType">
+    <option value="Monarch">Monarch</option>
+    <option value="The Initiative">The Initiative</option>
+    <option value="City's Blessing">City's Blessing</option>
+    <option value="Day">Day</option>
+    <option value="Night">Night</option>
+  </select>
+  <button id="printDesignation" type="button">Print designation</button>
+  <p id="designationReminder" class="muted"></p>
   <h3>Role tokens</h3>
   <label for="roleType">Role</label>
   <select id="roleType">
@@ -305,6 +329,25 @@ small,.muted{color:#666}
   </select>
   <p class="muted">A creature can have only one Role you control; a new one replaces the old one.</p>
   <button id="printRole" type="button">Print Role token</button>
+  <h3>Print player state</h3>
+  <p class="muted">Enter current status counters and designations. Life total is intentionally excluded.</p>
+  <div class="state-grid">
+    <label>Poison <input id="statePoison" type="number" min="0" step="1" value="0"></label>
+    <label>Energy <input id="stateEnergy" type="number" min="0" step="1" value="0"></label>
+    <label>Experience <input id="stateExperience" type="number" min="0" step="1" value="0"></label>
+  </div>
+  <div class="photo-options">
+    <label><input id="stateMonarch" type="checkbox"> Monarch</label>
+    <label><input id="stateInitiative" type="checkbox"> The Initiative</label>
+    <label><input id="stateCityBlessing" type="checkbox"> City's Blessing</label>
+    <label><input id="stateDay" type="checkbox"> Day</label>
+    <label><input id="stateNight" type="checkbox"> Night</label>
+  </div>
+  <h4>Custom status / role rows</h4>
+  <div id="stateCustomRows"></div>
+  <button id="addStateRow" type="button">Add status row</button>
+  <button id="printPlayerState" type="button">Print player state</button>
+  <p id="stateStatus" class="muted" role="status"></p>
   <div class="tutor-actions"><button id="closeCounters" type="button">Close</button></div>
 </dialog>
 
@@ -317,8 +360,16 @@ small,.muted{color:#666}
     <h2>Print an uploaded photo</h2>
     <label for="photoUpload">Choose a photo</label>
     <input id="photoUpload" type="file" accept="image/*">
+    <label for="photoTitle">Title (optional)</label>
+    <input id="photoTitle" type="text" maxlength="80" placeholder="Optional heading">
+    <label for="photoSubtext">Subtext (optional)</label>
+    <input id="photoSubtext" type="text" maxlength="160" placeholder="Optional caption">
+    <div class="photo-options">
+      <label><input id="photoIncludeDate" type="checkbox"> Print date/time taken from image metadata (if available)</label>
+      <label><input id="photoIncludeLocation" type="checkbox"> Print GPS location from image metadata (if available)</label>
+    </div>
     <button id="printPhoto" type="button">Print photo</button>
-    <p class="muted">The photo is converted to a monochrome receipt image before printing.</p>
+    <p class="muted">The photo is converted to a monochrome receipt image. Metadata stays on this device and is printed only when selected.</p>
     <p id="photoStatus" class="muted" role="status"></p>
   </section>
   <section>
@@ -438,7 +489,9 @@ function wrap(s, cols){
   }
   return out;
 }
-const IMAGE_STRIP_ROWS = 24;
+const IMAGE_TRANSFER_ROWS = 24;
+const PT210_GRAPHICS_MODE_STANDARD = 0x30;
+const PT210_GRAPHICS_MODE_ADAPTIVE = 0x31;
 class Receipt {
   constructor(cols = 32){ // 58mm paper, normal font = 384 dots / 12 dots per char = 32 columns
     this.cols = cols; this.b = []; this.items = []; this.imageBreaks = [];
@@ -452,16 +505,19 @@ class Receipt {
   image(image){
     const rowBytes = Math.ceil(image.width / 8);
     const mode = image.printMode || 0;
-    const stripRows = mode === 3 ? IMAGE_STRIP_ROWS / 2 : IMAGE_STRIP_ROWS;
+    const adaptiveGraphics = image.adaptiveGraphics && mode === 0;
+    const commandRowsLimit = mode === 3 ? IMAGE_TRANSFER_ROWS / 2 : image.height;
     this.items.push({image: image.preview, original: image.original});
-    for (let y = 0; y < image.height; y += stripRows){
-      const rows = Math.min(stripRows, image.height - y);
+    if (adaptiveGraphics) this.raw(0x1b, 0x23, 0x23, 0x53, 0x50, 0x53, 0x4d, PT210_GRAPHICS_MODE_ADAPTIVE);
+    for (let commandY = 0; commandY < image.height; commandY += commandRowsLimit){
+      const commandRows = Math.min(commandRowsLimit, image.height - commandY);
       this.raw(0x1d, 0x76, 0x30, mode, rowBytes & 0xff, rowBytes >> 8,
-               rows & 0xff, rows >> 8);
-      const start = y * rowBytes, end = (y + rows) * rowBytes;
+               commandRows & 0xff, commandRows >> 8);
+      const start = commandY * rowBytes, end = (commandY + commandRows) * rowBytes;
       for (let i = start; i < end; i++) this.b.push(image.bytes[i]);
       this.imageBreaks.push(this.b.length);
     }
+    if (adaptiveGraphics) this.raw(0x1b, 0x23, 0x23, 0x53, 0x50, 0x53, 0x4d, PT210_GRAPHICS_MODE_STANDARD);
     this.b.push(0x0a);
     return this;
   }
@@ -953,6 +1009,7 @@ function loadArt(url){
           height:workHeight,
           bytes:workBytes,
           printMode:resolutionScale < 1 ? 3 : 0,
+            adaptiveGraphics:resolutionScale === 1 && $('pt210AdaptiveGraphics').checked,
           original:url,
           preview:previewCanvas.toDataURL('image/png')
         });
@@ -1017,13 +1074,226 @@ async function queueNamedCardTest(){
 }
 function counterReceipt(label, reminder = ''){
   const receipt = new Receipt();
-  receipt.align('c').bold(true).tall(true).rule('=').text(label).tall(false).rule('=').bold(false);
+  receipt.align('c').bold(true).rule('#').tall(true).text(`# ${label} #`).tall(false).rule('#').bold(false);
   if (reminder) receipt.text(reminder);
   receipt.feed(3);
   return receipt.build();
 }
 function printCounter(label, reminder = ''){
   enqueue(label, counterReceipt(label, reminder));
+}
+function printSelectedCounter(){
+  const preset = $('counterPreset').value;
+  const values = preset === 'custom' ?
+    [$('counterX').value, $('counterY').value] :
+    preset.split(',');
+  const numbers = values.map(value => Number(value));
+  if (values.some(value => value === '') || numbers.some(value => !Number.isSafeInteger(value))){
+    $('counterStatus').textContent = 'Enter whole-number values for both sides of the counter.';
+    return;
+  }
+  const format = value => value > 0 ? `+${value}` : String(value);
+  const label = `${format(numbers[0])}/${format(numbers[1])}`;
+  printCounter(label);
+  $('counterStatus').textContent = `${label} counter queued for printing.`;
+}
+const designationReminders = {
+  Monarch:'Draw a card at the beginning of your end step. Combat damage to the monarch transfers the designation.',
+  'The Initiative':'At your upkeep, venture into Undercity. Combat damage to you can transfer the initiative.',
+  "City's Blessing":"You have the city's blessing for the rest of the game.",
+  Day:'It becomes night if the active player cast no spells during their previous turn.',
+  Night:'It becomes day if the active player cast two or more spells during their previous turn.'
+};
+function printSelectedDesignation(){
+  const designation = $('designationType').value;
+  printCounter(designation.toUpperCase(), designationReminders[designation]);
+}
+function addStateCustomRow(label = '', value = ''){
+  const row = document.createElement('div');
+  row.className = 'state-custom-row';
+  const labelInput = document.createElement('input');
+  labelInput.type = 'text';
+  labelInput.maxLength = 40;
+  labelInput.placeholder = 'Status or Role';
+  labelInput.value = label;
+  labelInput.setAttribute('aria-label', 'Status or Role label');
+  const valueInput = document.createElement('input');
+  valueInput.type = 'text';
+  valueInput.maxLength = 40;
+  valueInput.placeholder = 'Count / value';
+  valueInput.value = value;
+  valueInput.setAttribute('aria-label', 'Status or Role count or value');
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = 'Remove';
+  remove.setAttribute('aria-label', 'Remove status row');
+  remove.onclick = () => row.remove();
+  row.append(labelInput, valueInput, remove);
+  $('stateCustomRows').appendChild(row);
+}
+function printPlayerState(){
+  const counts = [
+    ['Poison', $('statePoison').value],
+    ['Energy', $('stateEnergy').value],
+    ['Experience', $('stateExperience').value]
+  ];
+  if (counts.some(([, value]) => value === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0)){
+    $('stateStatus').textContent = 'Poison, energy, and experience must be whole numbers of zero or more.';
+    return;
+  }
+  const customRows = [];
+  for (const row of $('stateCustomRows').querySelectorAll('.state-custom-row')){
+    const [labelInput, valueInput] = row.querySelectorAll('input');
+    const label = labelInput.value.trim(), value = valueInput.value.trim();
+    if (!label && !value) continue;
+    if (!label || !value){
+      $('stateStatus').textContent = 'Complete or remove each custom status / Role row.';
+      return;
+    }
+    customRows.push([label, value]);
+  }
+  const selectedDesignations = [
+    ['stateMonarch', 'Monarch'],
+    ['stateInitiative', 'The Initiative'],
+    ['stateCityBlessing', "City's Blessing"],
+    ['stateDay', 'Day'],
+    ['stateNight', 'Night']
+  ].filter(([id]) => $(id).checked).map(([, designation]) => designation);
+  const receipt = new Receipt();
+  receipt.align('c').bold(true).tall(true).rule('=').text('PLAYER STATE').tall(false).rule('=').bold(false).align('l');
+  counts.forEach(([label, value]) => receipt.bold(true).text(`${label}: ${value}`).bold(false));
+  if (selectedDesignations.length){
+    receipt.rule();
+    selectedDesignations.forEach(designation => {
+      receipt.bold(true).text(designation).bold(false);
+      receipt.text(designationReminders[designation]);
+    });
+  }
+  if (customRows.length){
+    receipt.rule();
+    customRows.forEach(([label, value]) => receipt.bold(true).text(`${label}: ${value}`).bold(false));
+  }
+  receipt.feed(3);
+  enqueue('Player state', receipt.build());
+  $('stateStatus').textContent = 'Player state queued for printing.';
+}
+function parseExifTiff(view, tiffStart){
+  if (tiffStart < 0 || tiffStart + 8 > view.byteLength) return {};
+  const byte0 = view.getUint8(tiffStart), byte1 = view.getUint8(tiffStart + 1);
+  const littleEndian = byte0 === 0x49 && byte1 === 0x49;
+  if (!littleEndian && !(byte0 === 0x4d && byte1 === 0x4d)) return {};
+  const has = (offset, size) => offset >= tiffStart && size >= 0 && offset + size <= view.byteLength;
+  const read16 = offset => has(offset, 2) ? view.getUint16(offset, littleEndian) : null;
+  const read32 = offset => has(offset, 4) ? view.getUint32(offset, littleEndian) : null;
+  if (read16(tiffStart + 2) !== 42) return {};
+  const typeSizes = {1:1, 2:1, 3:2, 4:4, 5:8, 7:1, 9:4, 10:8};
+  const readIfd = relativeOffset => {
+    if (!relativeOffset) return null;
+    const offset = tiffStart + relativeOffset, count = read16(offset);
+    if (count === null || count > 512 || !has(offset + 2, count * 12 + 4)) return null;
+    const entries = new Map();
+    for (let index = 0; index < count; index++){
+      const position = offset + 2 + index * 12;
+      const tag = read16(position), type = read16(position + 2), itemCount = read32(position + 4);
+      const typeSize = typeSizes[type];
+      if (tag === null || itemCount === null || !typeSize) continue;
+      const byteLength = typeSize * itemCount;
+      const relativeValueOffset = byteLength > 4 ? read32(position + 8) : null;
+      if (byteLength > 4 && relativeValueOffset === null) continue;
+      const valueOffset = byteLength > 4 ? tiffStart + relativeValueOffset : position + 8;
+      if (!has(valueOffset, byteLength)) continue;
+      entries.set(tag, {type, count:itemCount, valueOffset, inlineOffset:position + 8});
+    }
+    return entries;
+  };
+  const scalar = entry => {
+    if (!entry || entry.count < 1) return null;
+    if (entry.type === 3) return read16(entry.inlineOffset);
+    if (entry.type === 4) return read32(entry.inlineOffset);
+    return null;
+  };
+  const ascii = entry => {
+    if (!entry || entry.type !== 2) return '';
+    let result = '';
+    for (let index = 0; index < entry.count; index++){
+      const code = view.getUint8(entry.valueOffset + index);
+      if (!code) break;
+      result += String.fromCharCode(code);
+    }
+    return result.trim();
+  };
+  const rationals = entry => {
+    if (!entry || entry.type !== 5) return [];
+    const values = [];
+    for (let index = 0; index < entry.count; index++){
+      const position = entry.valueOffset + index * 8;
+      const numerator = read32(position), denominator = read32(position + 4);
+      if (numerator === null || denominator === null || denominator === 0) return [];
+      values.push(numerator / denominator);
+    }
+    return values;
+  };
+  const ifd0 = readIfd(read32(tiffStart + 4));
+  if (!ifd0) return {};
+  const exifIfd = readIfd(scalar(ifd0.get(0x8769)));
+  const gpsIfd = readIfd(scalar(ifd0.get(0x8825)));
+  let dateTaken = ascii(exifIfd && exifIfd.get(0x9003)) || ascii(ifd0.get(0x0132));
+  if (dateTaken){
+    const match = dateTaken.match(/^(\d{4}):(\d{2}):(\d{2})(.*)$/);
+    if (match) dateTaken = `${match[1]}-${match[2]}-${match[3]}${match[4]}`;
+  }
+  let location = '';
+  if (gpsIfd){
+    const latitudeRef = ascii(gpsIfd.get(1)).toUpperCase();
+    const longitudeRef = ascii(gpsIfd.get(3)).toUpperCase();
+    const latitude = rationals(gpsIfd.get(2)), longitude = rationals(gpsIfd.get(4));
+    if (latitude.length >= 3 && longitude.length >= 3 &&
+        ['N','S'].includes(latitudeRef) && ['E','W'].includes(longitudeRef)){
+      const degrees = values => values[0] + values[1] / 60 + values[2] / 3600;
+      const lat = degrees(latitude) * (latitudeRef === 'S' ? -1 : 1);
+      const lon = degrees(longitude) * (longitudeRef === 'W' ? -1 : 1);
+      location = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    }
+  }
+  return {dateTaken, location};
+}
+function parsePhotoMetadata(buffer){
+  const view = new DataView(buffer), bytes = new Uint8Array(buffer);
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8){
+    let offset = 2;
+    while (offset + 4 <= bytes.length){
+      if (bytes[offset] !== 0xff){ offset++; continue; }
+      while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+      if (offset >= bytes.length) break;
+      const marker = bytes[offset++];
+      if (marker === 0xda || marker === 0xd9) break;
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (offset + 2 > bytes.length) break;
+      const segmentLength = view.getUint16(offset, false);
+      if (segmentLength < 2 || offset + segmentLength > bytes.length) break;
+      const dataStart = offset + 2;
+      if (marker === 0xe1 && segmentLength >= 8 &&
+          bytes[dataStart] === 0x45 && bytes[dataStart + 1] === 0x78 &&
+          bytes[dataStart + 2] === 0x69 && bytes[dataStart + 3] === 0x66 &&
+          bytes[dataStart + 4] === 0 && bytes[dataStart + 5] === 0){
+        return parseExifTiff(view, dataStart + 6);
+      }
+      offset += segmentLength;
+    }
+  }
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47){
+    let offset = 8;
+    while (offset + 12 <= bytes.length){
+      const chunkLength = view.getUint32(offset, false), chunkStart = offset + 8;
+      if (chunkLength > bytes.length - chunkStart - 4) break;
+      if (bytes[chunkStart] === 0x65 && bytes[chunkStart + 1] === 0x58 &&
+          bytes[chunkStart + 2] === 0x49 && bytes[chunkStart + 3] === 0x66){
+        return parseExifTiff(view, chunkStart + 4);
+      }
+      offset = chunkStart + chunkLength + 4;
+    }
+  }
+  return {};
 }
 function printSelectedRole(){
   const role = $('roleType').value;
@@ -1044,17 +1314,40 @@ async function printUploadedPhoto(){
   button.disabled = true;
   $('photoStatus').textContent = 'Preparing photo for the printer...';
   try {
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error('Could not read the selected photo.'));
-      reader.readAsDataURL(file);
-    });
+    const [metadata, dataUrl] = await Promise.all([
+      file.arrayBuffer().then(parsePhotoMetadata),
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read the selected photo.'));
+        reader.readAsDataURL(file);
+      })
+    ]);
     const image = await loadArt(dataUrl);
     const receipt = new Receipt();
-    receipt.align('c').bold(true).text('PHOTO').bold(false).image(image).feed(3);
-    enqueue('Photo: ' + file.name, receipt.build());
-    $('photoStatus').textContent = 'Photo queued for printing.';
+    const title = $('photoTitle').value.trim(), subtext = $('photoSubtext').value.trim();
+    if (title) receipt.align('c').bold(true).text(title).bold(false);
+    if (subtext) receipt.align('c').text(subtext);
+    receipt.align('c').image(image).align('l');
+    const requestedMetadata = [];
+    const missingMetadata = [];
+    if ($('photoIncludeDate').checked){
+      if (metadata.dateTaken) requestedMetadata.push(['Date taken', metadata.dateTaken]);
+      else missingMetadata.push('Date/time taken');
+    }
+    if ($('photoIncludeLocation').checked){
+      if (metadata.location) requestedMetadata.push(['GPS', metadata.location]);
+      else missingMetadata.push('GPS location');
+    }
+    if (requestedMetadata.length){
+      receipt.rule();
+      requestedMetadata.forEach(([label, value]) => receipt.text(`${label}: ${value}`));
+    }
+    receipt.feed(3);
+    enqueue(title || file.name, receipt.build());
+    $('photoStatus').textContent = missingMetadata.length ?
+      `Photo queued. ${missingMetadata.join(' and ')} ${missingMetadata.length === 1 ? 'was' : 'were'} not found in the image metadata.` :
+      'Photo queued for printing.';
   } catch (e){ $('photoStatus').textContent = 'Could not print photo: ' + e.message; }
   finally { button.disabled = false; }
 }
@@ -2631,11 +2924,22 @@ $('openReturn').onclick = openReturnDialog;
 $('playerUndo').onclick = undoPlayerAction;
 $('playerPrintToken').onclick = openTokenDialog;
 $('playerCounters').onclick = () => $('counterDialog').showModal();
-$('counterDialog').querySelectorAll('[data-counter]').forEach(button => {
-  button.onclick = () => printCounter(button.dataset.counter);
-});
-$('printMonarch').onclick = () => printCounter('MONARCH', 'Draw at the beginning of your end step. Combat damage to you transfers the monarch.');
+$('counterPreset').onchange = () => {
+  $('customCounterValues').hidden = $('counterPreset').value !== 'custom';
+};
+$('printSelectedCounter').onclick = printSelectedCounter;
+$('designationType').onchange = () => {
+  $('designationReminder').textContent = designationReminders[$('designationType').value];
+};
+$('designationReminder').textContent = designationReminders[$('designationType').value];
+$('printDesignation').onclick = printSelectedDesignation;
+$('stateDay').onchange = () => { if ($('stateDay').checked) $('stateNight').checked = false; };
+$('stateNight').onchange = () => { if ($('stateNight').checked) $('stateDay').checked = false; };
 $('printRole').onclick = printSelectedRole;
+$('addStateRow').onclick = () => addStateCustomRow();
+$('printPlayerState').onclick = printPlayerState;
+$('stateCustomRows').replaceChildren();
+addStateCustomRow();
 $('closeCounters').onclick = () => $('counterDialog').close();
 $('playerShuffle').onclick = async () => {
   $('manipulateDialog').close();
@@ -2692,6 +2996,11 @@ $('openNonMtg').onclick = showNonMtg;
 $('backToMtg').onclick = showMtg;
 $('printPhoto').onclick = printUploadedPhoto;
 $('printNews').onclick = printDailyNews;
+const updateAdaptiveGraphicsAvailability = () => {
+  $('pt210AdaptiveGraphics').disabled = $('imageResolution').value !== '1';
+};
+$('imageResolution').onchange = updateAdaptiveGraphicsAvailability;
+updateAdaptiveGraphicsAvailability();
 window.addEventListener('error', e => log('SCRIPT ERROR: ' + e.message));
 window.addEventListener('unhandledrejection', e => log('ERROR: ' + (e.reason && e.reason.message || e.reason)));
 renderHostHelp(); stat(); renderQueue();
