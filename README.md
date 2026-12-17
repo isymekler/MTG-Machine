@@ -10,6 +10,8 @@ The service serves both the app and its `/api/*` routes, so they must remain on 
 
 Open the HTTPS site on the printer-host iPhone in a browser that supports Web Bluetooth, such as Bluefy. Connect the BLE printer, create a lobby, and share the generated join link. Other players can open the link in their regular mobile browsers. Keep the host page in the foreground while playing; iOS may suspend background browser tabs.
 
+The landing page separates **Start Lobby**, **Print Cards**, **Other Functions**, and **Testing Environment**. Creating a lobby displays a QR code for its join link; it is generated in the browser, and the link remains available to copy. **Print Cards** can search exact paper printings, tokens, and counters without creating a game. The phone-host can connect the printer from that page.
+
 Render's free service sleeps after 15 minutes without inbound traffic and can take about a minute to wake. Since game and print-queue state is held in memory, a sleep or restart loses active lobbies and queued jobs. Use it for testing, keep the host page open during a game, and start a fresh lobby if the service restarts.
 
 ## Relay limitations
@@ -36,9 +38,9 @@ Cards without a printing specified in the decklist resolve to their oldest paper
 
 The return dialog supports the top, bottom, Nth-from-top, and Nth-from-bottom positions; out-of-range numbers clamp to the nearest end. **Add card to library** searches Scryfall by name and can mark outside cards as borrowed so they are removed from the tracked deck when the game ends. **Counters & designations** prints +1/+1, +5/+5, +10/+10, or custom integer +X/+Y counters; designation slips for Monarch, the Initiative, City's Blessing, Day, and Night; and named Role tokens. Its **Print player state** action makes a slip for poison, energy, experience, selected designations, and editable custom status or Role rows. It does not include life total.
 
-## Non-MTG functions
+## Other functions
 
-The host can open **Non-MTG functions** to print an uploaded photo or a daily digest of New York Times homepage headlines and brief summaries from its public RSS feed. Photo prints have optional title and subtext fields; date/time and GPS metadata can also be included when selected and present in the image's EXIF metadata. The photo and metadata are read locally and are not sent to the server. The app does not reproduce full newspaper articles.
+Open **Other Functions** to print an uploaded photo or a daily digest of New York Times homepage headlines and brief summaries from its public RSS feed. Photo prints have optional title and subtext fields; date/time and GPS metadata can also be included when selected and present in the image's EXIF metadata. The photo and metadata are read locally and are not sent to the server. The app does not reproduce full newspaper articles.
 
 ## Commander deck setup
 
@@ -54,7 +56,7 @@ The host chooses a draft format and enters a Scryfall set code before creating t
 - **Winston Draft (2 players):** six packs are shuffled into a 90-card stack. Players alternate turns, inspecting three accumulating piles in order; take a pile or pass and add a card to it. Passing all three takes a card from the stack. When the stack runs out, players must take any non-empty pile they reach.
 - **Pick-Two Draft (4 players):** three packs per player, passed left, right, then left. Players select two cards per turn, or the one card remaining in a pack.
 
-After drafting, each player builds a 40-or-more-card deck from their private pool and may add basic lands by color. Every drafted card shows its full face text and can be marked **Confirm**, **Consider**, or **Reject**; only Confirmed cards enter the submitted deck, and all three states can be changed before submission. The builder shows devotion counts from colored mana symbols on confirmed permanent cards (the official devotion rule); basic lands do not add devotion. Players can export the current selection as `mtg-draft-decklist.txt`; its card lines include set and collector numbers where available, and can be pasted into a Regular-mode lobby's decklist field.
+After drafting, each player builds a 40-or-more-card deck from their private pool and may add basic lands by color. Draft picks and pool entries display card images alongside their details. Every drafted card shows its full face text and can be marked **Confirm**, **Consider**, or **Reject**; only Confirmed cards enter the submitted deck, and all three states can be changed before submission. The builder shows devotion counts from colored mana symbols on confirmed permanent cards (the official devotion rule); basic lands do not add devotion. Players can export the current selection as `mtg-draft-decklist.txt`; its card lines include set and collector numbers where available, and can be pasted into a Regular-mode lobby's decklist field.
 
 After a Draft game, the host can use **Start new game** to reopen deck building from the same private pools. Each player's previous selection and basic-land counts are restored; unselected cards are marked Considered, and players can revise and resubmit before the host starts the next game.
 

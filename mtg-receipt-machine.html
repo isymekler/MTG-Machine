@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MTG Receipt Machine</title>
+<title>MTG Machine</title>
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 body{font:15px/1.4 system-ui,sans-serif;margin:0 auto;padding:12px;background:#f4f4f2;color:#222;max-width:1100px}
 h1{font-size:20px;margin:0 0 8px} h2{font-size:15px;margin:0 0 6px}
 section{background:#fff;border:1px solid #ddd;border-radius:8px;padding:10px;margin-bottom:10px}
@@ -67,19 +68,97 @@ small,.muted{color:#666}
 .basic-land-inputs label{display:flex;align-items:center;gap:4px}
 .basic-land-inputs input{width:70px}
 #printingOptions{font:inherit;padding:6px;width:100%}
+body{font:15px/1.5 system-ui,sans-serif;margin:0 auto;padding:clamp(16px,4vw,36px);background:#f2f4ef;color:#17221d;max-width:1120px}
+h1{font-size:clamp(22px,4vw,30px);letter-spacing:-.04em;margin:0 0 20px;color:#14231d}
+h2{font-size:18px;letter-spacing:-.02em;margin:0 0 8px}
+h3{font-size:15px;margin:12px 0 6px}
+section{background:#fff;border:1px solid #dfe5dd;border-radius:16px;padding:clamp(16px,3vw,24px);margin-bottom:14px;box-shadow:0 8px 26px rgba(20,35,29,.055)}
+button,select{font:inherit;padding:10px 14px;margin:3px;border:1px solid #c5cec4;border-radius:10px;background:#fff;color:#17221d}
+button{cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+button:hover:not(:disabled){background:#edf4ee;border-color:#78917d}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #9dbb72;outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,textarea{border:1px solid #c5cec4;border-radius:8px;padding:9px 10px}
+input[type=text]{font:inherit;width:100%;padding:9px 10px;margin-bottom:4px}
+label{font-weight:550}
+fieldset{border:1px solid #dfe5dd;border-radius:12px;padding:12px}
+legend{font-weight:700;padding:0 5px}
+.app-nav{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 18px}
+.app-nav button{font-size:14px;padding:8px 12px}
+.app-nav button[aria-current="page"]{background:#19362a;color:#fff;border-color:#19362a}
+.landing-hero{padding:clamp(22px,6vw,56px);background:radial-gradient(ellipse at 90% 10%,#dce9cf 0,transparent 45%),linear-gradient(135deg,#fff 5%,#f8faf5 100%);border-color:#dbe4d7}
+.landing-hero .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:#526b52;margin:0 0 8px}
+.landing-hero h2{font-size:clamp(28px,6vw,48px);max-width:650px;line-height:1.08;margin:0 0 12px}
+.landing-hero>p:not(.eyebrow){max-width:600px;color:#536257;margin:0 0 26px}
+.home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.home-action{min-height:84px;text-align:left;padding:18px 20px;font-size:17px;font-weight:750;border:1px solid #d3ddd0;background:#fff}
+.home-action:hover:not(:disabled){background:#eff5ea;border-color:#8ba27e}
+.home-action span{display:block;color:#69756b;font-size:13px;font-weight:450;margin-top:3px}
+.page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.search-row{display:flex;gap:8px;align-items:center}
+.search-row input{min-width:0;flex:1}
+.search-row button{flex:none}
+.print-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.print-tools button{margin:0}
+.lobby-invite{display:grid;grid-template-columns:180px minmax(0,1fr);align-items:center;gap:16px;margin:16px 0;padding:16px;background:#f5f8f2;border:1px solid #e1e9dd;border-radius:12px}
+.lobby-invite canvas{display:block;width:180px;height:180px;max-width:100%;background:#fff;border-radius:8px}
+.lobby-invite p{margin:4px 0}
+.lobby-invite input{width:100%;margin:4px 0}
+.draft-pack{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.draft-card{display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;padding:8px;text-align:left;background:#fff;border:1px solid #dce3da;border-radius:12px;overflow:hidden}
+.draft-card.selected{border:3px solid #2459a6;background:#eef4ff;padding:6px}
+.draft-card-image{display:block;width:100%;height:auto;aspect-ratio:488/680;object-fit:cover;border-radius:8px;background:#e9ede7}
+.draft-card strong{display:block;margin-top:8px}
+.draft-card span{display:block;font-size:12px;line-height:1.35;color:#536257;margin-top:4px}
+.draft-card-entry{display:grid;grid-template-columns:minmax(118px,180px) minmax(0,1fr);gap:12px;padding:12px;background:#fbfcfa;border:1px solid #dfe5dd;border-radius:12px}
+.draft-card-entry h3{margin:0;font-size:15px}
+.draft-card-entry-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.draft-card-entry-images{display:grid;align-content:start;gap:6px}
+.draft-card-entry-image{display:block;width:100%;height:auto;border-radius:8px;align-self:start;background:#e9ede7}
+.draft-card-entry-content{display:grid;align-content:start;gap:8px;min-width:0}
+.draft-pool{display:grid;gap:10px;max-height:62vh;overflow:auto;margin:10px 0;padding:2px}
+.draft-card-decisions button{margin:0}
+.draft-devotion{padding:10px;background:#f4f6fb;border:1px solid #dfe4ef;border-radius:10px}
+@media(max-width:440px){
+  .home-actions{grid-template-columns:1fr}
+  .lobby-invite{grid-template-columns:1fr}
+  .lobby-invite canvas{width:160px;height:160px}
+  .draft-pack{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .draft-card-entry{grid-template-columns:100px minmax(0,1fr);gap:8px;padding:8px}
+}
 </style>
 </head>
 <body>
-<h1>MTG Receipt Machine <small>v0.1</small></h1>
+<h1 id="appTitle">MTG Machine</h1>
 
-<div id="hostView">
-  <section>
-    <h2>Printer</h2>
+<div id="landingView">
+  <section class="landing-hero">
+    <p class="eyebrow">MTG MACHINE</p>
+    <h2>Everything for your next game.</h2>
+    <p>Start a game, print cards and game pieces, or open the tools you need.</p>
+    <div class="home-actions">
+      <button id="openLobbyView" class="home-action">Start Lobby<span>Choose a format and invite your players.</span></button>
+      <button id="openPrintView" class="home-action">Print Cards<span>Print cards, tokens, and counters without a game.</span></button>
+      <button id="openNonMtg" class="home-action">Other Functions<span>Photo and newspaper printing tools.</span></button>
+      <button id="openTestingView" class="home-action">Testing Environment<span>Try the draft deck builder with a set.</span></button>
+    </div>
+  </section>
+</div>
+
+<div id="hostView" hidden>
+  <nav class="app-nav" aria-label="Main navigation">
+    <button id="backHome">Home</button>
+    <button id="navLobby">Start Lobby</button>
+    <button id="navPrint">Print Cards</button>
+    <button id="navOther">Other Functions</button>
+    <button id="navTesting">Testing Environment</button>
+  </nav>
+  <section id="printerSection" hidden>
+    <h2>Printer &amp; print queue</h2>
     <select id="tsel"></select>
     <button id="connect">Connect</button>
     <button id="test">Test print</button>
-    <input id="testCardName" type="text" placeholder="Test-print a card by name">
-    <button id="testNamedCard">Print named card</button>
     <span id="tstat" class="muted"></span>
     <div>
       Queue: <b id="qcount">0</b> job(s)
@@ -99,12 +178,25 @@ small,.muted{color:#666}
     <div id="log"></div>
   </section>
 
-  <section>
-    <button id="openNonMtg">Non-MTG functions</button>
+  <section id="directPrintSection" hidden>
+    <h2>Print a specific card</h2>
+    <p class="muted">Search paper printings, choose the exact version, and send it straight to the printer.</p>
+    <div class="search-row">
+      <input id="printCardName" type="text" placeholder="Search by card name" aria-label="Card name">
+      <button id="searchPrintCards">Find card</button>
+    </div>
+    <label for="printCardResults">Paper printings</label>
+    <select id="printCardResults" size="5" aria-label="Paper printings" disabled></select>
+    <div class="print-tools">
+      <button id="printSelectedCard" disabled>Print selected card</button>
+      <button id="openStandaloneToken">Print a token</button>
+      <button id="openStandaloneCounters">Print a counter or designation</button>
+    </div>
+    <p id="directPrintStatus" class="muted" role="status">No game is needed for these print jobs.</p>
   </section>
 
-  <section>
-    <h2>Game lobby</h2>
+  <section id="lobbySetupSection" hidden>
+    <div class="page-heading"><h2>Start a lobby</h2><button id="lobbyBackHome">Home</button></div>
     <p id="hostHelp" class="muted"></p>
     <div id="hostSetup">
       <label for="hostGameMode">Game mode</label>
@@ -121,17 +213,21 @@ small,.muted{color:#666}
         <small>Draft uses Scryfall-generated approximate packs, not official booster collation.</small>
       </div>
     </div>
-    <label for="betaTestSet">Beta test set code</label>
-    <input id="betaTestSet" type="text" maxlength="8" placeholder="For example: MKM">
-    <button id="betaTestDeckBuilder">Beta test deck builder</button>
-    <span id="betaTestStatus" class="muted" role="status"></span>
     <button id="hostCreate">Create lobby</button>
     <div id="hostLobbyDetails" hidden>
       <p>Game code: <b id="hostCode"></b></p>
       <p id="hostModeSummary" class="muted"></p>
-      <label for="joinLink">Player join link</label>
-      <input id="joinLink" type="text" readonly>
-      <button id="copyJoinLink">Copy link</button>
+      <div class="lobby-invite">
+        <canvas id="joinQr" width="220" height="220" aria-label="QR code for the player join link"></canvas>
+        <div>
+          <strong>Scan to join</strong>
+          <p class="muted">Players can scan this code with their phone camera to open the lobby.</p>
+          <label for="joinLink">Player join link</label>
+          <input id="joinLink" type="text" readonly>
+          <button id="copyJoinLink">Copy link</button>
+          <p id="joinQrStatus" class="muted" role="status"></p>
+        </div>
+      </div>
       <h3>Players</h3>
       <div id="hostPlayers" class="muted">Waiting for players...</div>
       <button id="hostStart" disabled>Start game</button>
@@ -140,13 +236,22 @@ small,.muted{color:#666}
     </div>
   </section>
 
+  <section id="testingSection" hidden>
+    <div class="page-heading"><h2>Testing Environment</h2><button id="testingBackHome">Home</button></div>
+    <p class="muted">Simulate an eight-player booster draft and explore the deck builder. No lobby is created.</p>
+    <label for="betaTestSet">Draft set code</label>
+    <input id="betaTestSet" type="text" maxlength="8" placeholder="For example: MKM">
+    <button id="betaTestDeckBuilder">Start draft test</button>
+    <p id="betaTestStatus" class="muted" role="status"></p>
+  </section>
+
   <section id="hostActivitySection" hidden>
     <h2>Action feed</h2>
     <ol id="hostActivityFeed" class="activity-feed" aria-live="polite"></ol>
   </section>
 
-  <section>
-    <h2>Preview paper <small>(newest on top; side artwork is reference only)</small></h2>
+  <section id="paperSection" hidden>
+    <h2>Print preview <small>(newest on top; side artwork is reference only)</small></h2>
     <div id="paper"></div>
   </section>
 </div>
@@ -353,7 +458,7 @@ small,.muted{color:#666}
 
 <div id="nonMtgView" hidden>
   <section>
-    <h2>Non-MTG functions</h2>
+    <h2>Other Functions</h2>
     <button id="backToMtg">Back to MTG Machine</button>
   </section>
   <section>
@@ -701,14 +806,17 @@ const imageUrls = x => {
 };
 const face = (x, fallbackUrls = []) => {
   const urls = [...new Set([...imageUrls(x), ...fallbackUrls])];
+  const images = x && x.image_uris || {};
   return {name:x.name, mana_cost:x.mana_cost||'', type_line:x.type_line||'', oracle_text:x.oracle_text||'',
           flavor_text:x.flavor_text||'', image_url:urls[0] || '', image_urls:urls,
+          card_image_url:images.normal || images.large || images.small || '',
           power:x.power, toughness:x.toughness, loyalty:x.loyalty, defense:x.defense};
 };
 const trim = c => {
   const cardFaces = c.card_faces || [];
   const textFaces = cardFaces.length && !c.oracle_text ? cardFaces : [c];
   const fallbackUrls = imageUrls(c);
+  const firstFaceImages = cardFaces[0] && cardFaces[0].image_uris || {};
   if (!fallbackUrls.length && textFaces.length === 1){
     for (const f of cardFaces) fallbackUrls.push(...imageUrls(f));
   }
@@ -724,6 +832,9 @@ const trim = c => {
     rarity:c.rarity || '',
     mana_value:Number.isFinite(Number(c.cmc)) ? Number(c.cmc) : 0,
     shared_art:sharedArt,
+    card_image_url:(c.image_uris && (c.image_uris.normal || c.image_uris.large || c.image_uris.small)) ||
+      (textFaces[0] && textFaces[0].image_uris && (textFaces[0].image_uris.normal || textFaces[0].image_uris.large || textFaces[0].image_uris.small)) ||
+      firstFaceImages.normal || firstFaceImages.large || firstFaceImages.small || '',
     legalities:c.legalities || {},
     keywords:c.keywords || [],
     color_identity:c.color_identity || [],
@@ -1058,19 +1169,57 @@ async function testRandomCard(){
     button.disabled = false;
   }
 }
-async function queueNamedCardTest(){
-  const name = $('testCardName').value.trim(), button = $('testNamedCard');
-  if (!name){ log('Enter a card name for the test print.'); return; }
+async function searchPrintCards(){
+  const name = $('printCardName').value.trim();
+  const button = $('searchPrintCards');
+  const results = $('printCardResults');
+  printCardResults = [];
+  results.replaceChildren();
+  results.disabled = true;
+  $('printSelectedCard').disabled = true;
+  if (!name){
+    $('directPrintStatus').textContent = 'Enter a card name to find paper printings.';
+    return;
+  }
   button.disabled = true;
+  $('directPrintStatus').textContent = 'Searching paper printings on Scryfall...';
   try {
-    const response = await fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(name) + '&game=paper');
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.details || 'Scryfall error ' + response.status);
-    const card = trim(payload), art = await cardArt(card);
-    enqueue('Test: ' + card.name, cardReceipt(card, 'TEST PRINT', art));
-    log('Queued named card test: ' + card.name);
-  } catch (e){ log('NAMED CARD TEST ERROR: ' + e.message); }
-  finally { button.disabled = false; }
+    printCardResults = await fetchPrintings(name);
+    for (const [index, card] of printCardResults.entries()){
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = `${card.name} — ${card.set_name} (${card.set.toUpperCase()} ${card.collector_number})`;
+      results.appendChild(option);
+    }
+    results.disabled = !printCardResults.length;
+    $('printSelectedCard').disabled = !printCardResults.length;
+    $('directPrintStatus').textContent = printCardResults.length
+      ? `Found ${printCardResults.length} paper printing(s). Choose one to print.`
+      : 'No paper printings matched that card name.';
+  } catch (e){
+    $('directPrintStatus').textContent = 'Card search failed: ' + e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+async function printSelectedCard(){
+  const card = printCardResults[Number($('printCardResults').value)];
+  if (!card){
+    $('directPrintStatus').textContent = 'Choose a paper printing first.';
+    return;
+  }
+  const button = $('printSelectedCard');
+  button.disabled = true;
+  $('directPrintStatus').textContent = `Preparing ${card.name} for printing...`;
+  try {
+    const art = await cardArt(card);
+    enqueue(`Card: ${card.name}`, cardReceipt(card, 'DIRECT CARD PRINT', art));
+    $('directPrintStatus').textContent = `${card.name} queued for printing.`;
+  } catch (e){
+    $('directPrintStatus').textContent = 'Could not print card: ' + e.message;
+  } finally {
+    button.disabled = false;
+  }
 }
 function counterReceipt(label, reminder = ''){
   const receipt = new Receipt();
@@ -1372,19 +1521,229 @@ async function printDailyNews(){
   finally { button.disabled = false; }
 }
 function showNonMtg(){
+  $('landingView').hidden = true;
   $('hostView').hidden = true;
   $('nonMtgView').hidden = false;
 }
 function showMtg(){
   $('nonMtgView').hidden = true;
+  $('hostView').hidden = true;
+  $('landingView').hidden = false;
+}
+function showHostPage(page){
+  $('landingView').hidden = true;
+  $('nonMtgView').hidden = true;
   $('hostView').hidden = false;
+  $('printerSection').hidden = page !== 'print';
+  $('directPrintSection').hidden = page !== 'print';
+  $('paperSection').hidden = page !== 'print';
+  $('lobbySetupSection').hidden = page !== 'lobby';
+  $('testingSection').hidden = page !== 'testing';
+  $('hostActivitySection').hidden = page !== 'lobby' || !hostToken;
+  const activeButtons = {lobby:'navLobby', print:'navPrint', testing:'navTesting'};
+  for (const id of ['navLobby','navPrint','navTesting']){
+    if (id === activeButtons[page]) $(id).setAttribute('aria-current','page');
+    else $(id).removeAttribute('aria-current');
+  }
 }
 const hostStorageKey = 'mtg-machine-host';
 const playerStorageKey = () => 'mtg-machine-player-' + gameCode;
 const clientStorageKey = () => 'mtg-machine-client-' + gameCode;
 let playerSeat = 0, remotePrintChain = Promise.resolve();
 let tokenSearchResults = [];
+let printCardResults = [];
 let cascadePending = null;
+let lastJoinQrUrl = '';
+
+// Byte-mode QR Code Model 2, error correction L; invite URLs stay on this device.
+const QR_VERSIONS = [
+  {total:26, blocks:1, ecc:7}, {total:44, blocks:1, ecc:10},
+  {total:70, blocks:1, ecc:15}, {total:100, blocks:1, ecc:20},
+  {total:134, blocks:1, ecc:26}, {total:172, blocks:2, ecc:18},
+  {total:196, blocks:2, ecc:20}, {total:242, blocks:2, ecc:24},
+  {total:292, blocks:2, ecc:30}, {total:346, blocks:4, ecc:18}
+];
+const QR_ALIGNMENT_CENTERS = [
+  [], [6,18], [6,22], [6,26], [6,30], [6,34], [6,22,38],
+  [6,24,42], [6,26,46], [6,28,50]
+];
+const QR_EXP = new Uint8Array(512), QR_LOG = new Uint8Array(256);
+{
+  let value = 1;
+  for (let i = 0; i < 255; i++){
+    QR_EXP[i] = value;
+    QR_LOG[value] = i;
+    value <<= 1;
+    if (value & 0x100) value ^= 0x11d;
+  }
+  for (let i = 255; i < QR_EXP.length; i++) QR_EXP[i] = QR_EXP[i - 255];
+}
+function qrMultiply(first, second){
+  return first && second ? QR_EXP[QR_LOG[first] + QR_LOG[second]] : 0;
+}
+function qrRemainder(data, degree){
+  let generator = [1];
+  for (let i = 0; i < degree; i++){
+    const next = new Uint8Array(generator.length + 1);
+    for (let j = 0; j < generator.length; j++){
+      next[j] ^= generator[j];
+      next[j + 1] ^= qrMultiply(generator[j], QR_EXP[i]);
+    }
+    generator = next;
+  }
+  const remainder = new Uint8Array(degree);
+  for (const byte of data){
+    const factor = byte ^ remainder[0];
+    remainder.copyWithin(0, 1);
+    remainder[degree - 1] = 0;
+    for (let i = 0; i < degree; i++) remainder[i] ^= qrMultiply(generator[i + 1], factor);
+  }
+  return remainder;
+}
+function makeQrMatrix(text){
+  const bytes = [...new TextEncoder().encode(text)];
+  const versionIndex = QR_VERSIONS.findIndex((spec, index) => {
+    const dataCodewords = spec.total - spec.blocks * spec.ecc;
+    const countBits = index < 9 ? 8 : 16;
+    return 4 + countBits + bytes.length * 8 <= dataCodewords * 8;
+  });
+  if (versionIndex < 0) throw new Error('The join link is too long to encode as a QR code.');
+  const version = versionIndex + 1, spec = QR_VERSIONS[versionIndex];
+  const dataLength = spec.total - spec.blocks * spec.ecc;
+  const countBits = version < 10 ? 8 : 16;
+  const bits = [];
+  const appendBits = (value, length) => {
+    for (let bit = length - 1; bit >= 0; bit--) bits.push((value >>> bit) & 1);
+  };
+  appendBits(4, 4);
+  appendBits(bytes.length, countBits);
+  bytes.forEach(byte => appendBits(byte, 8));
+  const capacity = dataLength * 8;
+  for (let i = 0; i < Math.min(4, capacity - bits.length); i++) bits.push(0);
+  while (bits.length % 8) bits.push(0);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8){
+    data.push(bits.slice(i, i + 8).reduce((value, bit) => (value << 1) | bit, 0));
+  }
+  for (let pad = 0; data.length < dataLength; pad++) data.push(pad % 2 ? 0x11 : 0xec);
+  const blockLength = Math.floor(dataLength / spec.blocks);
+  const longerBlocks = dataLength % spec.blocks;
+  const dataBlocks = [], errorBlocks = [];
+  let offset = 0;
+  for (let block = 0; block < spec.blocks; block++){
+    const length = blockLength + (block >= spec.blocks - longerBlocks ? 1 : 0);
+    const blockData = data.slice(offset, offset + length);
+    dataBlocks.push(blockData);
+    errorBlocks.push(qrRemainder(blockData, spec.ecc));
+    offset += length;
+  }
+  const codewords = [];
+  for (let i = 0; i < blockLength + (longerBlocks ? 1 : 0); i++){
+    dataBlocks.forEach(block => { if (i < block.length) codewords.push(block[i]); });
+  }
+  for (let i = 0; i < spec.ecc; i++) errorBlocks.forEach(block => codewords.push(block[i]));
+  const dataBits = codewords.flatMap(byte =>
+    Array.from({length:8}, (_, bit) => (byte >>> (7 - bit)) & 1));
+  const size = version * 4 + 17;
+  const matrix = Array.from({length:size}, () => Array(size).fill(null));
+  const set = (row, column, dark) => {
+    if (row >= 0 && row < size && column >= 0 && column < size) matrix[row][column] = dark;
+  };
+  const finder = (top, left) => {
+    for (let row = -1; row <= 7; row++){
+      for (let column = -1; column <= 7; column++){
+        const distance = Math.max(Math.abs(row - 3), Math.abs(column - 3));
+        set(top + row, left + column, distance !== 2 && distance <= 3);
+      }
+    }
+  };
+  finder(0, 0);
+  finder(0, size - 7);
+  finder(size - 7, 0);
+  for (let i = 8; i < size - 8; i++){
+    if (matrix[6][i] === null) set(6, i, i % 2 === 0);
+    if (matrix[i][6] === null) set(i, 6, i % 2 === 0);
+  }
+  for (const row of QR_ALIGNMENT_CENTERS[versionIndex]){
+    for (const column of QR_ALIGNMENT_CENTERS[versionIndex]){
+      if (matrix[row][column] !== null) continue;
+      for (let dy = -2; dy <= 2; dy++){
+        for (let dx = -2; dx <= 2; dx++){
+          set(row + dy, column + dx, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+        }
+      }
+    }
+  }
+  const formatData = (1 << 3);
+  let formatRemainder = formatData << 10;
+  for (let bit = 14; bit >= 10; bit--){
+    if ((formatRemainder >>> bit) & 1) formatRemainder ^= 0x537 << (bit - 10);
+  }
+  const formatBits = ((formatData << 10) | formatRemainder) ^ 0x5412;
+  const formatBit = bit => ((formatBits >>> bit) & 1) !== 0;
+  for (let i = 0; i <= 5; i++) set(i, 8, formatBit(i));
+  set(7, 8, formatBit(6));
+  set(8, 8, formatBit(7));
+  set(8, 7, formatBit(8));
+  for (let i = 9; i < 15; i++) set(8, 14 - i, formatBit(i));
+  for (let i = 0; i < 7; i++) set(size - 1 - i, 8, formatBit(i));
+  for (let i = 7; i < 15; i++) set(8, size - 15 + i, formatBit(i));
+  set(size - 8, 8, true);
+  if (version >= 7){
+    let versionRemainder = version << 12;
+    for (let bit = 17; bit >= 12; bit--){
+      if ((versionRemainder >>> bit) & 1) versionRemainder ^= 0x1f25 << (bit - 12);
+    }
+    const versionBits = (version << 12) | versionRemainder;
+    for (let i = 0; i < 18; i++){
+      const dark = ((versionBits >>> i) & 1) !== 0;
+      const a = size - 11 + i % 3, b = Math.floor(i / 3);
+      set(b, a, dark);
+      set(a, b, dark);
+    }
+  }
+  let bitIndex = 0, upward = true;
+  for (let right = size - 1; right >= 1; right -= 2){
+    if (right === 6) right = 5;
+    for (let step = 0; step < size; step++){
+      const row = upward ? size - 1 - step : step;
+      for (let offsetColumn = 0; offsetColumn < 2; offsetColumn++){
+        const column = right - offsetColumn;
+        if (matrix[row][column] !== null) continue;
+        let dark = dataBits[bitIndex++] === 1;
+        if ((row + column) % 2 === 0) dark = !dark;
+        set(row, column, dark);
+      }
+    }
+    upward = !upward;
+  }
+  if (bitIndex < dataBits.length) throw new Error('QR matrix does not have enough data modules.');
+  return matrix;
+}
+function renderJoinQr(joinUrl){
+  if (joinUrl === lastJoinQrUrl) return;
+  lastJoinQrUrl = joinUrl;
+  const canvas = $('joinQr');
+  const context = canvas.getContext('2d');
+  try {
+    const matrix = makeQrMatrix(joinUrl);
+    const quietZone = 4;
+    const moduleSize = canvas.width / (matrix.length + quietZone * 2);
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = '#14231d';
+    matrix.forEach((row, y) => row.forEach((dark, x) => {
+      if (dark) context.fillRect(
+        Math.round((x + quietZone) * moduleSize),
+        Math.round((y + quietZone) * moduleSize),
+        Math.ceil(moduleSize), Math.ceil(moduleSize)
+      );
+    }));
+    $('joinQrStatus').textContent = 'QR code ready.';
+  } catch (e){
+    $('joinQrStatus').textContent = 'Could not create QR code: ' + e.message + ' Share the join link instead.';
+  }
+}
 
 function renderHostState(state){
   players = state.players.map(p => ({id:p.id, name:p.name, seat:p.seat, ready:p.ready}));
@@ -1395,13 +1754,13 @@ function renderHostState(state){
   hostDraftSet = state.draft_set || hostDraftSet;
   $('hostCode').textContent = state.game_code;
   $('joinLink').value = state.join_url;
+  renderJoinQr(state.join_url);
   $('hostModeSummary').textContent = hostGameMode === 'draft'
     ? `${draftFormatNames[hostDraftFormat]} — set ${hostDraftSet.toUpperCase()} (approximate Scryfall-generated packs)`
     : hostGameMode === 'commander' ? 'Commander' : 'Regular';
   $('hostSetup').hidden = true;
   $('hostCreate').hidden = true;
   $('hostLobbyDetails').hidden = false;
-  $('hostActivitySection').hidden = false;
   $('hostPlayers').replaceChildren();
   if (!state.players.length) $('hostPlayers').textContent = 'Waiting for players...';
   else {
@@ -1524,6 +1883,7 @@ function draftCardData(card){
   return {
     name:t.name, id:t.id, oracle_id:t.oracle_id, set:t.set, set_name:t.set_name,
     collector_number:t.collector_number, released_at:t.released_at, rarity:t.rarity,
+    card_image_url:t.card_image_url,
     shared_art:t.shared_art, faces:t.faces
   };
 }
@@ -1631,9 +1991,9 @@ function exitBetaTesterMode(){
   draftBuildRendered = false;
   $('betaTesterBanner').hidden = true;
   $('playerView').hidden = true;
-  $('hostView').hidden = false;
   $('playerDeckBuild').hidden = true;
   $('betaTestStatus').textContent = '';
+  showHostPage('testing');
 }
 async function createHostGame(){
   $('hostCreate').disabled = true;
@@ -1655,6 +2015,7 @@ async function createHostGame(){
       game_code:result.game_code, join_url:result.join_url, started:false,
       game_mode:gameMode, draft_format:draftFormat, draft_set:draftSet, phase:'lobby', players:[]
     });
+    showHostPage('lobby');
     pollHost();
   } catch (e){
     $('hostStatus').textContent = 'Could not create lobby. Start the local server with py mtg-machine-server.py. ' + e.message;
@@ -1673,6 +2034,7 @@ async function restoreHostGame(){
     const state = await api('/api/host/state?token=' + encodeURIComponent(savedToken));
     if (hostToken !== savedToken) return;
     renderHostState(state);
+    showHostPage('lobby');
     pollHost();
   } catch {
     if (hostToken !== savedToken) return;
@@ -1717,6 +2079,7 @@ async function endHostGame(){
   $('hostSetup').hidden = false;
   $('hostCreate').hidden = false;
   $('hostCreate').disabled = false;
+  showHostPage('lobby');
 }
 async function copyJoinLink(){
   try {
@@ -2078,6 +2441,22 @@ async function renderPlayerPhase(state){
         : 'Printer host is offline. Waiting for it to reconnect.';
     } else if (!rematchDeckFormOpen) showPlayerRematchChoice();
   }
+  function draftImageUrl(card, faceIndex = 0){
+    const face = card.faces && card.faces[faceIndex];
+    return face && (face.card_image_url || face.image_urls && face.image_urls[0]) ||
+      faceIndex === 0 && card.card_image_url || '';
+  }
+  function addDraftCardImage(container, card, className, faceIndex = 0){
+    const url = draftImageUrl(card, faceIndex);
+    if (!url) return;
+    const image = document.createElement('img');
+    image.className = className;
+    image.src = url;
+    image.alt = `${card.name}${card.faces.length > 1 ? ` — face ${faceIndex + 1}` : ''}`;
+    image.loading = 'lazy';
+    image.onerror = () => image.remove();
+    container.appendChild(image);
+  }
   function renderDraftPack(draft){
     const container = $('draftPack');
     container.replaceChildren();
@@ -2096,12 +2475,19 @@ async function renderPlayerPhase(state){
       pileTitle.textContent = `Winston pile ${draft.winston_pile_index + 1}`;
       container.appendChild(pileTitle);
       pile.forEach(card => {
-        const item = document.createElement('div');
+        const item = document.createElement('article');
+        item.className = 'draft-card-entry';
+        const images = document.createElement('div');
+        images.className = 'draft-card-entry-images';
+        addDraftCardImage(images, card, 'draft-card-entry-image');
+        const content = document.createElement('div');
+        content.className = 'draft-card-entry-content';
         const name = document.createElement('strong');
         name.textContent = card.name;
         const details = document.createElement('span');
         details.textContent = draftCardDetails(card);
-        item.append(name, details);
+        content.append(name, details);
+        item.append(images, content);
         container.appendChild(item);
       });
       const actions = document.createElement('div');
@@ -2129,6 +2515,7 @@ async function renderPlayerPhase(state){
         const button = document.createElement('button');
         button.className = 'draft-card';
         button.setAttribute('aria-pressed', 'false');
+        addDraftCardImage(button, card, 'draft-card-image');
         const name = document.createElement('strong');
         name.textContent = card.name;
         const details = document.createElement('span');
@@ -2155,6 +2542,7 @@ async function renderPlayerPhase(state){
     draft.pack.forEach((card, index) => {
       const button = document.createElement('button');
       button.className = 'draft-card';
+      addDraftCardImage(button, card, 'draft-card-image');
       const name = document.createElement('strong');
       name.textContent = card.name;
       const details = document.createElement('span');
@@ -2294,9 +2682,17 @@ async function renderPlayerPhase(state){
     pool.forEach((card, index) => {
       const entry = document.createElement('article');
       entry.className = 'draft-card-entry';
+      const images = document.createElement('div');
+      images.className = 'draft-card-entry-images';
+      card.faces.forEach((_, faceIndex) => {
+        addDraftCardImage(images, card, 'draft-card-entry-image', faceIndex);
+      });
+      if (!images.childElementCount) addDraftCardImage(images, card, 'draft-card-entry-image');
+      const content = document.createElement('div');
+      content.className = 'draft-card-entry-content';
       const heading = document.createElement('h3');
       heading.textContent = `${card.name} (${card.set.toUpperCase()} ${card.collector_number})`;
-      entry.appendChild(heading);
+      content.appendChild(heading);
       const faces = card.faces.length ? card.faces : [{}];
       faces.forEach((face, faceIndex) => {
         const details = document.createElement('div');
@@ -2312,7 +2708,7 @@ async function renderPlayerPhase(state){
         if (face.loyalty !== undefined && face.loyalty !== null) lines.push(`Loyalty: ${face.loyalty}`);
         if (face.defense !== undefined && face.defense !== null) lines.push(`Defense: ${face.defense}`);
         details.textContent = lines.join('\n');
-        entry.appendChild(details);
+        content.appendChild(details);
       });
       const actions = document.createElement('div');
       actions.className = 'draft-card-decisions';
@@ -2331,7 +2727,8 @@ async function renderPlayerPhase(state){
         };
         actions.appendChild(button);
       }
-      entry.appendChild(actions);
+      content.appendChild(actions);
+      entry.append(images, content);
       container.appendChild(entry);
     });
     const previousBasics = previousBuild && previousBuild.basics || {};
@@ -2754,6 +3151,18 @@ async function printSelectedToken(){
   const result = tokenSearchResults[index];
   if (!result){ $('tokenStatus').textContent = 'Select a token from the search results.'; return; }
   $('printSelectedToken').disabled = true;
+  if (!playerMode){
+    try {
+      const art = await cardArt(result.card);
+      enqueue(`Token: ${result.card.name}`, cardReceipt(result.card, 'TOKEN', art));
+      $('tokenStatus').textContent = result.card.name + ' queued for printing.';
+      $('tokenDialog').close();
+    } catch (e){
+      $('tokenStatus').textContent = 'Could not print token: ' + e.message;
+      $('printSelectedToken').disabled = false;
+    }
+    return;
+  }
   if (await sendPlayerAction('token_print', {card:result.card})){
     $('tokenStatus').textContent = result.card.name + ' sent to the printer.';
     $('tokenDialog').close();
@@ -2873,10 +3282,16 @@ $('connect').onclick = async () => {
   stat();
 };
 $('test').onclick = testRandomCard;
-$('testNamedCard').onclick = queueNamedCardTest;
-$('testCardName').onkeydown = event => {
-  if (event.key === 'Enter'){ event.preventDefault(); queueNamedCardTest(); }
+$('searchPrintCards').onclick = searchPrintCards;
+$('printCardName').onkeydown = event => {
+  if (event.key === 'Enter'){ event.preventDefault(); searchPrintCards(); }
 };
+$('printCardResults').onchange = () => {
+  $('printSelectedCard').disabled = !printCardResults[Number($('printCardResults').value)];
+};
+$('printSelectedCard').onclick = printSelectedCard;
+$('openStandaloneToken').onclick = openTokenDialog;
+$('openStandaloneCounters').onclick = () => $('counterDialog').showModal();
 $('imageShadowLift').oninput = () => {
   $('imageShadowLiftValue').textContent = $('imageShadowLift').value;
 };
@@ -2994,6 +3409,16 @@ $('tutorSearch').onkeydown = e => {
 };
 $('openNonMtg').onclick = showNonMtg;
 $('backToMtg').onclick = showMtg;
+$('openLobbyView').onclick = () => showHostPage('lobby');
+$('openPrintView').onclick = () => showHostPage('print');
+$('openTestingView').onclick = () => showHostPage('testing');
+$('backHome').onclick = showMtg;
+$('lobbyBackHome').onclick = showMtg;
+$('testingBackHome').onclick = showMtg;
+$('navLobby').onclick = () => showHostPage('lobby');
+$('navPrint').onclick = () => showHostPage('print');
+$('navOther').onclick = showNonMtg;
+$('navTesting').onclick = () => showHostPage('testing');
 $('printPhoto').onclick = printUploadedPhoto;
 $('printNews').onclick = printDailyNews;
 const updateAdaptiveGraphicsAvailability = () => {
@@ -3005,11 +3430,12 @@ window.addEventListener('error', e => log('SCRIPT ERROR: ' + e.message));
 window.addEventListener('unhandledrejection', e => log('ERROR: ' + (e.reason && e.reason.message || e.reason)));
 renderHostHelp(); stat(); renderQueue();
 if (playerMode){
+  $('landingView').hidden = true;
   $('hostView').hidden = true;
   $('playerView').hidden = false;
   restorePlayerSession();
 } else {
-  $('hostView').hidden = false;
+  showMtg();
   $('playerView').hidden = true;
   restoreHostGame();
 }
