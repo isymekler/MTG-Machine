@@ -100,6 +100,8 @@ legend{font-weight:700;padding:0 5px}
 .printer-diagnostic-controls input,.printer-diagnostic-controls select{width:100%;max-width:100%;margin:0}
 .printer-diagnostic-actions{display:flex;flex-wrap:wrap;gap:8px}
 .printer-diagnostic-actions button{margin:0}
+.raster-source-preview{margin:12px 0;padding:10px;border:1px solid #dfe5dd;border-radius:10px;background:#fff}
+.raster-source-preview img{display:block;width:min(384px,100%);height:auto;image-rendering:pixelated}
 #printCardResults{display:block;width:100%;max-width:100%;min-width:0}
 .lobby-invite{display:grid;grid-template-columns:180px minmax(0,1fr);align-items:center;gap:16px;margin:16px 0;padding:16px;background:#f5f8f2;border:1px solid #e1e9dd;border-radius:12px}
 .lobby-invite canvas{display:block;width:180px;height:180px;max-width:100%;background:#fff;border-radius:8px}
@@ -160,61 +162,8 @@ legend{font-weight:700;padding:0 5px}
       Queue: <b id="qcount">0</b> job(s)
       <button id="pause">Pause</button><button id="clearq">Clear queue</button>
       <label><input type="checkbox" id="artmode" checked> art mode (include grayscale art)</label>
-      <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">16</span></label>
-      <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="16">
-      <label for="imageResolution">Image detail</label>
-      <select id="imageResolution">
-        <option value="1">Full (203 dpi; segmented raster; experimental)</option>
-        <option value="0.5" selected>Half detail (approx. 101 dpi; recommended)</option>
-      </select>
-      <small>Full detail uses the configurable raster strips below. Half detail retains 12 source rows per command with ESC/POS 2x scaling.</small>
-      <label><input id="pt210AdaptiveGraphics" type="checkbox"> Try PT-210 adaptive-speed graphics (experimental; Full detail only)</label>
-      <small>Uses a vendor-specific command not confirmed for firmware 6001. Leave off unless testing this mode.</small>
     </div>
-    <details class="printer-diagnostics">
-      <summary>PT-210 raster and BLE diagnostics</summary>
-      <div class="printer-diagnostic-controls">
-        <label for="fullRasterStripRows">Full-DPI raster rows per command
-          <select id="fullRasterStripRows">
-            <option value="1">1 row</option>
-            <option value="8">8 rows</option>
-            <option value="12">12 rows</option>
-            <option value="16">16 rows</option>
-            <option value="24" selected>24 rows (current)</option>
-            <option value="48">48 rows</option>
-            <option value="single">Single full-height command</option>
-          </select>
-        </label>
-        <label for="bleWriteMethod">BLE write method
-          <select id="bleWriteMethod">
-            <option value="auto" selected>Auto (prefer no response)</option>
-            <option value="with-response">With response</option>
-            <option value="without-response">Without response</option>
-          </select>
-        </label>
-        <label for="bleChunkSize">BLE chunk size (bytes)
-          <input id="bleChunkSize" type="number" min="1" max="512" step="1" value="20">
-        </label>
-        <label for="bleWriteDelay">Delay between writes (ms)
-          <input id="bleWriteDelay" type="number" min="0" max="2000" step="1" value="20">
-        </label>
-        <label for="bleRasterDelay">Raster write delay (ms)
-          <input id="bleRasterDelay" type="number" min="0" max="2000" step="1" value="20">
-        </label>
-        <label for="bleStripPause">Pause after each raster command (ms)
-          <input id="bleStripPause" type="number" min="0" max="5000" step="1" value="100">
-        </label>
-      </div>
-      <p class="muted">20 bytes is the conservative BLE default. Web Bluetooth may not expose the negotiated MTU or a maximum write size; if a characteristic reports a limit, larger chunks are rejected. A write response confirms a GATT write, not that the printer has physically printed it. The PT-210 readiness protocol is not currently known.</p>
-      <label><input id="repeatPrinterDiagnostic" type="checkbox"> Print the diagnostic image twice in one job</label>
-      <div class="printer-diagnostic-actions">
-        <button id="applyPt210TestProfile" type="button">Apply 384px / 1-row test settings</button>
-        <button id="printPrinterDiagnostic" type="button">Print PT-210 diagnostic pattern</button>
-        <button id="runRasterSelfTest" type="button">Check bitmap and raster encoding</button>
-      </div>
-      <p id="printerDiagnosticStatus" class="muted" role="status"></p>
-    </details>
-    <div id="log"></div>
+    <p class="muted">Full 203-DPI printing is the default. Change image, raster, and Bluetooth settings under Testing Environment → Advanced Printer Settings.</p>
   </section>
 
   <section id="directPrintSection" hidden>
@@ -276,12 +225,84 @@ legend{font-weight:700;padding:0 5px}
   </section>
 
   <section id="testingSection" hidden>
-    <div class="page-heading"><h2>Testing Environment</h2><button id="testingBackHome">Home</button></div>
-    <p class="muted">Simulate an eight-player booster draft and explore the deck builder. No lobby is created.</p>
-    <label for="betaTestSet">Draft set code</label>
-    <input id="betaTestSet" type="text" maxlength="8" placeholder="For example: MKM">
-    <button id="betaTestDeckBuilder">Start draft test</button>
-    <p id="betaTestStatus" class="muted" role="status"></p>
+    <div id="testingHome">
+      <div class="page-heading"><h2>Testing Environment</h2><button id="testingBackHome">Home</button></div>
+      <p class="muted">Simulate an eight-player booster draft and explore the deck builder. No lobby is created.</p>
+      <label for="betaTestSet">Draft set code</label>
+      <input id="betaTestSet" type="text" maxlength="8" placeholder="For example: MKM">
+      <button id="betaTestDeckBuilder">Start draft test</button>
+      <p id="betaTestStatus" class="muted" role="status"></p>
+      <hr>
+      <h3>Printer diagnostics</h3>
+      <p class="muted">Tune global image and Bluetooth settings, verify raster data, and print controlled PT-210 test patterns.</p>
+      <button id="openAdvancedPrinterSettings">Advanced Printer Settings</button>
+    </div>
+    <div id="advancedPrinterSettingsPage" hidden>
+      <div class="page-heading"><h2>Advanced Printer Settings</h2><button id="backToTestingHome">Back to Testing Environment</button></div>
+      <p class="muted">These are global print settings. Defaults: Full 203-DPI output, 1 row per raster command, 20-byte no-response BLE writes, and no added write or strip delays.</p>
+      <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">16</span></label>
+      <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="16">
+      <label for="imageResolution">Image detail</label>
+      <select id="imageResolution">
+        <option value="1" selected>Full (203 dpi)</option>
+        <option value="0.5">Half detail (approx. 101 dpi)</option>
+      </select>
+      <small>Full detail uses the selected raster strips. Half detail retains 12 source rows per command with ESC/POS 2x scaling.</small>
+      <label><input id="pt210AdaptiveGraphics" type="checkbox"> Try PT-210 adaptive-speed graphics (experimental; Full detail only)</label>
+      <small>Uses a vendor-specific command not confirmed for firmware 6001. Leave off unless testing this mode.</small>
+      <details class="printer-diagnostics" open>
+        <summary>Raster, BLE, and print-pattern tests</summary>
+        <div class="printer-diagnostic-controls">
+          <label for="fullRasterStripRows">Full-DPI raster rows per command
+            <select id="fullRasterStripRows">
+              <option value="1" selected>1 row</option>
+              <option value="8">8 rows</option>
+              <option value="12">12 rows</option>
+              <option value="16">16 rows</option>
+              <option value="24">24 rows</option>
+              <option value="48">48 rows</option>
+              <option value="single">Single full-height command</option>
+            </select>
+          </label>
+          <label for="bleWriteMethod">BLE write method
+            <select id="bleWriteMethod">
+              <option value="auto">Auto (prefer no response)</option>
+              <option value="with-response">With response</option>
+              <option value="without-response" selected>Without response</option>
+            </select>
+          </label>
+          <label for="bleChunkSize">BLE chunk size (bytes)
+            <input id="bleChunkSize" type="number" min="1" max="512" step="1" value="20">
+          </label>
+          <label for="bleWriteDelay">Delay between writes (ms)
+            <input id="bleWriteDelay" type="number" min="0" max="2000" step="1" value="0">
+          </label>
+          <label for="bleRasterDelay">Raster write delay (ms)
+            <input id="bleRasterDelay" type="number" min="0" max="2000" step="1" value="0">
+          </label>
+          <label for="bleStripPause">Pause after each raster command (ms)
+            <input id="bleStripPause" type="number" min="0" max="5000" step="1" value="0">
+          </label>
+        </div>
+        <p class="muted">Web Bluetooth may not expose the negotiated MTU or a maximum write size. If a characteristic reports a limit, larger chunks are rejected. A write response confirms a GATT write, not physical printing; the PT-210 readiness protocol is not known.</p>
+        <label><input id="repeatPrinterDiagnostic" type="checkbox"> Print the diagnostic image twice in one job</label>
+        <div class="printer-diagnostic-actions">
+          <button id="applyPt210TestProfile" type="button">Reset to recommended print settings</button>
+          <button id="generateRasterComparison" type="button">Generate and verify raw 384×64 image</button>
+          <button id="downloadRasterComparison" type="button" disabled>Save exact 3,072-byte bitmap</button>
+          <button id="printRasterCommandComparison" type="button" disabled>Print previewed raster comparison</button>
+          <button id="printPrinterDiagnostic" type="button">Print PT-210 diagnostic pattern</button>
+          <button id="runRasterSelfTest" type="button">Check bitmap and raster encoding</button>
+        </div>
+        <figure id="rasterComparisonPreview" class="raster-source-preview" hidden>
+          <figcaption>Generated source bitmap (384×64 pixels, before printing)</figcaption>
+          <img id="rasterComparisonImage" alt="Raw 384 by 64 raster comparison bitmap">
+          <p id="rasterComparisonDetails" class="muted"></p>
+        </figure>
+        <p id="printerDiagnosticStatus" class="muted" role="status"></p>
+        <div id="log"></div>
+      </details>
+    </div>
   </section>
 
   <section id="hostActivitySection" hidden>
@@ -1367,6 +1388,126 @@ function verifyRasterEncodingCase(width, height, mode, stripRows){
   if (nextRow !== height) throw new Error(`Raster strips ended at row ${nextRow}; expected ${height}.`);
   return built.imageStrips.length;
 }
+function makeRasterCommandComparisonBitmap(){
+  const width = 384, height = 64, rowBytes = 48;
+  const image = {width, height, bytes:new Uint8Array(rowBytes * height), printMode:0};
+  for (let y = 0; y < height; y++){
+    const grayCode = y ^ (y >> 1);
+    for (let bit = 0; bit < 6; bit++){
+      if (grayCode & (1 << (5 - bit))){
+        for (let x = bit * 16; x < (bit + 1) * 16; x++) setBlackPixel(image.bytes, rowBytes, x, y);
+      }
+    }
+    for (let x = 96; x < 256; x++){
+      const black = y % 2 === 0 ? x % 2 === 0 : x % 4 < 2;
+      if (black) setBlackPixel(image.bytes, rowBytes, x, y);
+    }
+    for (let x = 256; x < width; x++){
+      if (Math.floor((x - 256) / 8) % 2 === 0) setBlackPixel(image.bytes, rowBytes, x, y);
+    }
+  }
+  image.preview = makeBitmapPreview(image);
+  validateRasterBitmap(image);
+  return image;
+}
+function verifyRasterComparisonBitmap(image){
+  const rowBytes = validateRasterBitmap(image);
+  if (image.width !== 384 || image.height !== 64 || rowBytes !== 48 || image.bytes.length !== 3072){
+    throw new Error('Comparison bitmap must be exactly 384×64 pixels and 3,072 bytes.');
+  }
+  const isBlack = (x, y) => !!(image.bytes[y * rowBytes + (x >> 3)] & (0x80 >> (x & 7)));
+  const grayCodes = new Set();
+  for (let y = 0; y < image.height; y++){
+    const expectedCode = y ^ (y >> 1);
+    let decodedCode = 0;
+    for (let bit = 0; bit < 6; bit++){
+      const cellBlack = isBlack(bit * 16, y);
+      if (cellBlack) decodedCode |= 1 << (5 - bit);
+      for (let x = bit * 16; x < (bit + 1) * 16; x++){
+        if (isBlack(x, y) !== cellBlack){
+          throw new Error(`Gray-code identifier in row ${y} has a nonuniform bit cell.`);
+        }
+      }
+    }
+    if (decodedCode !== expectedCode){
+      throw new Error(`Row ${y} encodes Gray code ${decodedCode}; expected ${expectedCode}.`);
+    }
+    grayCodes.add(decodedCode);
+    for (let x = 96; x < 256; x++){
+      const expectedStripe = y % 2 === 0 ? x % 2 === 0 : x % 4 < 2;
+      if (isBlack(x, y) !== expectedStripe){
+        throw new Error(`Alternating stripe pattern is incorrect at row ${y}, pixel ${x}.`);
+      }
+    }
+    for (let x = 256; x < image.width; x++){
+      const expectedRuler = Math.floor((x - 256) / 8) % 2 === 0;
+      if (isBlack(x, y) !== expectedRuler){
+        throw new Error(`Reference bar pattern is incorrect at row ${y}, pixel ${x}.`);
+      }
+    }
+  }
+  if (grayCodes.size !== 64) throw new Error('Not all 64 row identifiers are unique.');
+}
+function verifyRasterCommandComparison(image = makeRasterCommandComparisonBitmap()){
+  verifyRasterComparisonBitmap(image);
+  const rowBytes = 48;
+  const receipt = new Receipt();
+  receipt.image({...image, stripRows:'single'});
+  receipt.image({...image, stripRows:8});
+  const built = receipt.build();
+  const diagnostics = built.imageDiagnostics;
+  if (diagnostics.length !== 2 ||
+      diagnostics[0].width !== 384 || diagnostics[0].height !== 64 ||
+      diagnostics[0].rowBytes !== 48 || diagnostics[0].totalBytes !== 3072 ||
+      diagnostics[0].mode !== 0 || diagnostics[0].stripCount !== 1 ||
+      diagnostics[1].width !== 384 || diagnostics[1].height !== 64 ||
+      diagnostics[1].rowBytes !== 48 || diagnostics[1].totalBytes !== 3072 ||
+      diagnostics[1].mode !== 0 || diagnostics[1].stripCount !== 8){
+    throw new Error('Comparison job did not produce one continuous command followed by eight 8-row commands.');
+  }
+  const passPayloads = [];
+  for (const imageIndex of [1, 2]){
+    const strips = built.imageStrips.filter(strip => strip.imageIndex === imageIndex);
+    const expectedRows = imageIndex === 1 ? [64] : [8,8,8,8,8,8,8,8];
+    if (strips.length !== expectedRows.length) throw new Error(`Raster pass ${imageIndex} has an unexpected command count.`);
+    const passBytes = new Uint8Array(image.bytes.length);
+    let offset = 0;
+    for (let index = 0; index < strips.length; index++){
+      const strip = strips[index];
+      const rows = expectedRows[index];
+      const header = strip.commandStart;
+      const rowBytesInHeader = built.bytes[header + 4] | (built.bytes[header + 5] << 8);
+      const rowsInHeader = built.bytes[header + 6] | (built.bytes[header + 7] << 8);
+      if (built.bytes[header] !== 0x1d || built.bytes[header + 1] !== 0x76 ||
+          built.bytes[header + 2] !== 0x30 || built.bytes[header + 3] !== 0 ||
+          rowBytesInHeader !== 48 || rowsInHeader !== rows ||
+          strip.rowBytes !== 48 || strip.rowCount !== rows ||
+          strip.payloadEnd - strip.payloadStart !== 48 * rows){
+        throw new Error(`Raster pass ${imageIndex}, command ${index + 1} has an invalid mode, dimension, or payload length.`);
+      }
+      if (strip.startRow !== offset / rowBytes ||
+          (index && strip.commandStart !== strips[index - 1].commandEnd)){
+        throw new Error(`Raster pass ${imageIndex}, command ${index + 1} is not contiguous.`);
+      }
+      for (let byte = strip.payloadStart; byte < strip.payloadEnd; byte++){
+        passBytes[offset++] = built.bytes[byte];
+      }
+    }
+    if (offset !== image.bytes.length) throw new Error(`Comparison image ${imageIndex} has an incomplete raster payload.`);
+    for (let byte = 0; byte < image.bytes.length; byte++){
+      if (passBytes[byte] !== image.bytes[byte]){
+        throw new Error(`Comparison bitmap payload ${imageIndex} differs from its raw source at byte ${byte}.`);
+      }
+    }
+    passPayloads.push(passBytes);
+  }
+  for (let byte = 0; byte < image.bytes.length; byte++){
+    if (passPayloads[0][byte] !== passPayloads[1][byte]){
+      throw new Error(`The single-command and segmented passes differ at byte ${byte}.`);
+    }
+  }
+  return built.imageStrips.length;
+}
 function runRasterEncodingChecks(){
   let cases = 0, strips = 0;
   const packed = new Uint8Array(4);
@@ -1386,19 +1527,21 @@ function runRasterEncodingChecks(){
       }
     }
   }
+  strips += verifyRasterCommandComparison();
+  cases++;
   return {cases, strips};
 }
 function applyPt210TestProfile(){
   $('imageResolution').value = '1';
   $('fullRasterStripRows').value = '1';
-  $('bleWriteMethod').value = 'with-response';
+  $('bleWriteMethod').value = 'without-response';
   $('bleChunkSize').value = '20';
-  $('bleWriteDelay').value = '40';
-  $('bleRasterDelay').value = '40';
-  $('bleStripPause').value = '100';
+  $('bleWriteDelay').value = '0';
+  $('bleRasterDelay').value = '0';
+  $('bleStripPause').value = '0';
   updateAdaptiveGraphicsAvailability();
   $('printerDiagnosticStatus').textContent =
-    'Test profile applied: 384×384 Full-mode pattern, 1 row/command, 20-byte chunks, 40 ms write/raster delays, 100 ms strip pause, with-response. Select Bluetooth LE and connect before printing.';
+    'Recommended settings applied: Full mode, 1 row/command, 20-byte chunks, zero added delays, without-response writes. Select Bluetooth LE and connect before printing.';
 }
 function printPrinterDiagnostic(){
   const fullStripRows = getFullRasterStripRows();
@@ -1415,6 +1558,49 @@ function printPrinterDiagnostic(){
   const built = receipt.build();
   enqueue('PT-210 diagnostic pattern', built);
   $('printerDiagnosticStatus').textContent = `Queued ${mode === 3 ? 'Half' : 'Full'}-mode diagnostic pattern.`;
+}
+let pendingRasterComparisonImage = null;
+function generateRasterComparisonPreview(){
+  const image = makeRasterCommandComparisonBitmap();
+  verifyRasterCommandComparison(image);
+  pendingRasterComparisonImage = image;
+  $('rasterComparisonImage').src = image.preview;
+  $('rasterComparisonDetails').textContent =
+    '3,072 source bytes verified: 64 unique Gray-code rows, alternating stripe families, and matching raw payloads in both raster passes.';
+  $('rasterComparisonPreview').hidden = false;
+  $('downloadRasterComparison').disabled = false;
+  $('printRasterCommandComparison').disabled = false;
+  $('printerDiagnosticStatus').textContent = 'Source bitmap generated and verified. Review the image before saving or printing.';
+}
+function saveRasterComparisonBitmap(){
+  if (!pendingRasterComparisonImage) throw new Error('Generate and verify the source bitmap before saving it.');
+  const file = new Blob([pendingRasterComparisonImage.bytes], {type:'application/octet-stream'});
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'pt210-raster-comparison-384x64.bin';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('printerDiagnosticStatus').textContent = 'Saved the exact 3,072-byte source bitmap.';
+}
+function printRasterCommandComparison(){
+  if (!pendingRasterComparisonImage) throw new Error('Generate and review the source bitmap before printing it.');
+  const image = pendingRasterComparisonImage;
+  verifyRasterCommandComparison(image);
+  const receipt = new Receipt();
+  receipt.bold(true).text('PT-210 RASTER COMMAND COMPARISON').bold(false);
+  receipt.text('RAW 384 X 64 PIXELS; 48 BYTES PER ROW; NO DITHER OR SCALING.');
+  receipt.text('Gray-code row IDs; stripe family alternates every row.');
+  receipt.text('PASS 1: ONE 64-ROW RASTER COMMAND.');
+  receipt.image({...image, stripRows:'single'});
+  receipt.text('PASS 2: EIGHT 8-ROW RASTER COMMANDS.');
+  receipt.image({...image, stripRows:8});
+  receipt.bold(true).text('END OF RASTER COMPARISON').bold(false).feed(3);
+  enqueue('PT-210 64-row raster comparison', receipt.build());
+  $('printerDiagnosticStatus').textContent =
+    'Queued raw 384×64 comparison: one 64-row command followed by eight 8-row commands. BLE settings were not changed.';
 }
 function loadArt(url){
   return new Promise((resolve, reject) => {
@@ -1938,6 +2124,10 @@ function showHostPage(page){
   $('lobbySetupSection').hidden = page !== 'lobby';
   $('testingSection').hidden = page !== 'testing';
   $('hostActivitySection').hidden = page !== 'lobby' || !hostToken;
+  if (page === 'testing'){
+    $('testingHome').hidden = false;
+    $('advancedPrinterSettingsPage').hidden = true;
+  }
   const activeButtons = {lobby:'navLobby', print:'navPrint', testing:'navTesting'};
   for (const id of ['navLobby','navPrint','navTesting']){
     if (id === activeButtons[page]) $(id).setAttribute('aria-current','page');
@@ -3775,6 +3965,14 @@ $('navLobby').onclick = () => showHostPage('lobby');
 $('navPrint').onclick = () => showHostPage('print');
 $('navOther').onclick = showNonMtg;
 $('navTesting').onclick = () => showHostPage('testing');
+$('openAdvancedPrinterSettings').onclick = () => {
+  $('testingHome').hidden = true;
+  $('advancedPrinterSettingsPage').hidden = false;
+};
+$('backToTestingHome').onclick = () => {
+  $('advancedPrinterSettingsPage').hidden = true;
+  $('testingHome').hidden = false;
+};
 $('printPhoto').onclick = printUploadedPhoto;
 $('printNews').onclick = printDailyNews;
 const updateAdaptiveGraphicsAvailability = () => {
@@ -3783,6 +3981,27 @@ const updateAdaptiveGraphicsAvailability = () => {
 $('imageResolution').onchange = updateAdaptiveGraphicsAvailability;
 updateAdaptiveGraphicsAvailability();
 $('applyPt210TestProfile').onclick = applyPt210TestProfile;
+$('generateRasterComparison').onclick = () => {
+  try { generateRasterComparisonPreview(); }
+  catch (e){
+    $('printerDiagnosticStatus').textContent = e.message;
+    log('RASTER COMPARISON VERIFICATION ERROR: ' + e.message);
+  }
+};
+$('downloadRasterComparison').onclick = () => {
+  try { saveRasterComparisonBitmap(); }
+  catch (e){
+    $('printerDiagnosticStatus').textContent = e.message;
+    log('RASTER BITMAP SAVE ERROR: ' + e.message);
+  }
+};
+$('printRasterCommandComparison').onclick = () => {
+  try { printRasterCommandComparison(); }
+  catch (e){
+    $('printerDiagnosticStatus').textContent = e.message;
+    log('RASTER COMPARISON ERROR: ' + e.message);
+  }
+};
 $('printPrinterDiagnostic').onclick = () => {
   try { printPrinterDiagnostic(); }
   catch (e){
