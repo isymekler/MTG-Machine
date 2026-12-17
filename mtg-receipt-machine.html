@@ -49,15 +49,6 @@ small,.muted{color:#666}
 .state-grid input,.state-custom-row input{font:inherit;padding:6px;width:100%}
 .state-custom-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:6px;margin:6px 0}
 .photo-options{display:grid;gap:6px}
-.draft-pack{display:grid;gap:8px}
-.draft-card{width:100%;margin:0;text-align:left;background:#fff;padding:10px}
-.draft-card.selected{border:2px solid #2459a6;background:#eef4ff}
-.draft-card strong,.draft-card span{display:block}
-.draft-card span{font-size:13px;color:#555;margin-top:4px}
-.draft-pool{display:grid;gap:4px;max-height:50vh;overflow:auto;margin:10px 0}
-.draft-card-entry{display:grid;gap:8px;padding:8px;background:#fafafa;border:1px solid #ddd;border-radius:6px}
-.draft-card-entry h3{margin:0;font-size:15px}
-.draft-card-entry-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .draft-card-decisions{display:flex;flex-wrap:wrap;gap:6px}
 .draft-card-decisions button[aria-pressed="true"]{font-weight:700;border-width:2px}
 .draft-card-decisions button[data-decision="confirmed"][aria-pressed="true"]{border-color:#26733a;background:#e8f5eb}
@@ -74,6 +65,7 @@ h2{font-size:18px;letter-spacing:-.02em;margin:0 0 8px}
 h3{font-size:15px;margin:12px 0 6px}
 section{background:#fff;border:1px solid #dfe5dd;border-radius:16px;padding:clamp(16px,3vw,24px);margin-bottom:14px;box-shadow:0 8px 26px rgba(20,35,29,.055)}
 button,select{font:inherit;padding:10px 14px;margin:3px;border:1px solid #c5cec4;border-radius:10px;background:#fff;color:#17221d}
+select{max-width:100%;min-width:0}
 button{cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
 button:hover:not(:disabled){background:#edf4ee;border-color:#78917d}
 button:active:not(:disabled){transform:translateY(1px)}
@@ -101,6 +93,14 @@ legend{font-weight:700;padding:0 5px}
 .search-row button{flex:none}
 .print-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .print-tools button{margin:0}
+.printer-diagnostics{margin-top:16px;padding:12px;border:1px solid #dfe5dd;border-radius:12px;background:#fbfcfa}
+.printer-diagnostics summary{font-weight:750;cursor:pointer}
+.printer-diagnostic-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0}
+.printer-diagnostic-controls label{display:grid;gap:4px;align-content:start}
+.printer-diagnostic-controls input,.printer-diagnostic-controls select{width:100%;max-width:100%;margin:0}
+.printer-diagnostic-actions{display:flex;flex-wrap:wrap;gap:8px}
+.printer-diagnostic-actions button{margin:0}
+#printCardResults{display:block;width:100%;max-width:100%;min-width:0}
 .lobby-invite{display:grid;grid-template-columns:180px minmax(0,1fr);align-items:center;gap:16px;margin:16px 0;padding:16px;background:#f5f8f2;border:1px solid #e1e9dd;border-radius:12px}
 .lobby-invite canvas{display:block;width:180px;height:180px;max-width:100%;background:#fff;border-radius:8px}
 .lobby-invite p{margin:4px 0}
@@ -109,15 +109,10 @@ legend{font-weight:700;padding:0 5px}
 .draft-card{display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;padding:8px;text-align:left;background:#fff;border:1px solid #dce3da;border-radius:12px;overflow:hidden}
 .draft-card.selected{border:3px solid #2459a6;background:#eef4ff;padding:6px}
 .draft-card-image{display:block;width:100%;height:auto;aspect-ratio:488/680;object-fit:cover;border-radius:8px;background:#e9ede7}
-.draft-card strong{display:block;margin-top:8px}
-.draft-card span{display:block;font-size:12px;line-height:1.35;color:#536257;margin-top:4px}
-.draft-card-entry{display:grid;grid-template-columns:minmax(118px,180px) minmax(0,1fr);gap:12px;padding:12px;background:#fbfcfa;border:1px solid #dfe5dd;border-radius:12px}
-.draft-card-entry h3{margin:0;font-size:15px}
-.draft-card-entry-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
-.draft-card-entry-images{display:grid;align-content:start;gap:6px}
-.draft-card-entry-image{display:block;width:100%;height:auto;border-radius:8px;align-self:start;background:#e9ede7}
-.draft-card-entry-content{display:grid;align-content:start;gap:8px;min-width:0}
-.draft-pool{display:grid;gap:10px;max-height:62vh;overflow:auto;margin:10px 0;padding:2px}
+.draft-card-entry{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:8px;background:#fbfcfa;border:1px solid #dfe5dd;border-radius:12px}
+.draft-card-entry-images{display:block;width:100%}
+.draft-card-entry-image{display:block;width:100%;max-width:190px;height:auto;justify-self:center;border-radius:8px;align-self:start;background:#e9ede7}
+.draft-pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:62vh;overflow:auto;margin:10px 0;padding:2px}
 .draft-card-decisions button{margin:0}
 .draft-devotion{padding:10px;background:#f4f6fb;border:1px solid #dfe4ef;border-radius:10px}
 @media(max-width:440px){
@@ -125,7 +120,8 @@ legend{font-weight:700;padding:0 5px}
   .lobby-invite{grid-template-columns:1fr}
   .lobby-invite canvas{width:160px;height:160px}
   .draft-pack{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .draft-card-entry{grid-template-columns:100px minmax(0,1fr);gap:8px;padding:8px}
+  .draft-pool{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .draft-card-entry{gap:6px;padding:6px}
 }
 </style>
 </head>
@@ -168,13 +164,54 @@ legend{font-weight:700;padding:0 5px}
       <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="16">
       <label for="imageResolution">Image detail</label>
       <select id="imageResolution">
-        <option value="1">Full (203 dpi; one raster command; experimental)</option>
+        <option value="1">Full (203 dpi; segmented raster; experimental)</option>
         <option value="0.5" selected>Half detail (approx. 101 dpi; recommended)</option>
       </select>
-      <small>Half detail uses ESC/POS 2x raster scaling; firmware support can vary.</small>
+      <small>Full detail uses the configurable raster strips below. Half detail retains 12 source rows per command with ESC/POS 2x scaling.</small>
       <label><input id="pt210AdaptiveGraphics" type="checkbox"> Try PT-210 adaptive-speed graphics (experimental; Full detail only)</label>
       <small>Uses a vendor-specific command not confirmed for firmware 6001. Leave off unless testing this mode.</small>
     </div>
+    <details class="printer-diagnostics">
+      <summary>PT-210 raster and BLE diagnostics</summary>
+      <div class="printer-diagnostic-controls">
+        <label for="fullRasterStripRows">Full-DPI raster rows per command
+          <select id="fullRasterStripRows">
+            <option value="8">8 rows</option>
+            <option value="12">12 rows</option>
+            <option value="16">16 rows</option>
+            <option value="24" selected>24 rows (current)</option>
+            <option value="48">48 rows</option>
+            <option value="single">Single full-height command</option>
+          </select>
+        </label>
+        <label for="bleWriteMethod">BLE write method
+          <select id="bleWriteMethod">
+            <option value="auto" selected>Auto (prefer no response)</option>
+            <option value="with-response">With response</option>
+            <option value="without-response">Without response</option>
+          </select>
+        </label>
+        <label for="bleChunkSize">BLE chunk size (bytes)
+          <input id="bleChunkSize" type="number" min="1" max="512" step="1" value="20">
+        </label>
+        <label for="bleWriteDelay">Delay between writes (ms)
+          <input id="bleWriteDelay" type="number" min="0" max="2000" step="1" value="20">
+        </label>
+        <label for="bleRasterDelay">Raster write delay (ms)
+          <input id="bleRasterDelay" type="number" min="0" max="2000" step="1" value="20">
+        </label>
+        <label for="bleStripPause">Pause after each raster command (ms)
+          <input id="bleStripPause" type="number" min="0" max="5000" step="1" value="100">
+        </label>
+      </div>
+      <p class="muted">20 bytes is the conservative BLE default. Web Bluetooth may not expose the negotiated MTU or a maximum write size; if a characteristic reports a limit, larger chunks are rejected. A write response confirms a GATT write, not that the printer has physically printed it. The PT-210 readiness protocol is not currently known.</p>
+      <label><input id="repeatPrinterDiagnostic" type="checkbox"> Print the diagnostic image twice in one job</label>
+      <div class="printer-diagnostic-actions">
+        <button id="printPrinterDiagnostic" type="button">Print PT-210 diagnostic pattern</button>
+        <button id="runRasterSelfTest" type="button">Check bitmap and raster encoding</button>
+      </div>
+      <p id="printerDiagnosticStatus" class="muted" role="status"></p>
+    </details>
     <div id="log"></div>
   </section>
 
@@ -595,11 +632,44 @@ function wrap(s, cols){
   return out;
 }
 const IMAGE_TRANSFER_ROWS = 24;
+const FULL_RASTER_ROW_OPTIONS = [8, 12, 16, 24, 48];
 const PT210_GRAPHICS_MODE_STANDARD = 0x30;
 const PT210_GRAPHICS_MODE_ADAPTIVE = 0x31;
+function getFullRasterStripRows(value = $('fullRasterStripRows').value){
+  if (value === 'single') return 'single';
+  const rows = Number(value);
+  if (!FULL_RASTER_ROW_OPTIONS.includes(rows)) throw new Error('Choose a supported Full-DPI raster strip height.');
+  return rows;
+}
+function validateRasterBitmap(image){
+  if (!image || !Number.isSafeInteger(image.width) || image.width < 1 ||
+      !Number.isSafeInteger(image.height) || image.height < 1){
+    throw new Error('Raster image width and height must be positive whole numbers.');
+  }
+  if (image.width > 65535 * 8 || image.height > 65535){
+    throw new Error('Raster image dimensions exceed the ESC/POS raster command limits.');
+  }
+  if (!(image.bytes instanceof Uint8Array)) throw new Error('Raster image data must be a Uint8Array.');
+  const rowBytes = Math.ceil(image.width / 8);
+  const expectedLength = rowBytes * image.height;
+  if (image.bytes.length !== expectedLength){
+    throw new Error(`Raster bitmap has ${image.bytes.length} bytes; expected ${rowBytes} × ${image.height} = ${expectedLength}.`);
+  }
+  const usedBitsInLastByte = image.width & 7;
+  if (usedBitsInLastByte){
+    const unusedMask = (1 << (8 - usedBitsInLastByte)) - 1;
+    for (let row = 0; row < image.height; row++){
+      if (image.bytes[(row + 1) * rowBytes - 1] & unusedMask){
+        throw new Error(`Raster row ${row} has set padding bits beyond its ${image.width}-pixel width.`);
+      }
+    }
+  }
+  return rowBytes;
+}
 class Receipt {
   constructor(cols = 32){ // 58mm paper, normal font = 384 dots / 12 dots per char = 32 columns
     this.cols = cols; this.b = []; this.items = []; this.imageBreaks = [];
+    this.imageStrips = []; this.imageDiagnostics = [];
     this.al = 'l'; this.bd = false; this.tl = false;
     this.raw(0x1b, 0x40); // ESC @ : initialize
   }
@@ -608,20 +678,59 @@ class Receipt {
   bold(on){ this.bd = on; return this.raw(0x1b, 0x45, on?1:0); }
   tall(on){ this.tl = on; return this.raw(0x1d, 0x21, on?1:0); } // GS ! : double height
   image(image){
-    const rowBytes = Math.ceil(image.width / 8);
-    const mode = image.printMode || 0;
+    const rowBytes = validateRasterBitmap(image);
+    const mode = image.printMode === undefined ? 0 : Number(image.printMode);
+    if (mode !== 0 && mode !== 3) throw new Error(`Unsupported ESC/POS raster mode: ${mode}.`);
+    const selectedRows = getFullRasterStripRows(image.stripRows);
+    const commandRowsLimit = mode === 3 ? IMAGE_TRANSFER_ROWS / 2
+      : selectedRows === 'single' ? image.height : selectedRows;
     const adaptiveGraphics = image.adaptiveGraphics && mode === 0;
-    const commandRowsLimit = mode === 3 ? IMAGE_TRANSFER_ROWS / 2 : image.height;
     this.items.push({image: image.preview, original: image.original});
     if (adaptiveGraphics) this.raw(0x1b, 0x23, 0x23, 0x53, 0x50, 0x53, 0x4d, PT210_GRAPHICS_MODE_ADAPTIVE);
+    const imageIndex = this.imageDiagnostics.length + 1;
+    const diagnostic = {
+      imageIndex, width:image.width, height:image.height, mode, rowBytes,
+      totalBytes:image.bytes.length, requestedRows:mode === 3 ? IMAGE_TRANSFER_ROWS / 2 : selectedRows,
+      stripCount:0, strips:[]
+    };
+    let nextRow = 0;
     for (let commandY = 0; commandY < image.height; commandY += commandRowsLimit){
+      if (commandY !== nextRow) throw new Error(`Raster row sequence skipped or repeated at row ${commandY}; expected ${nextRow}.`);
       const commandRows = Math.min(commandRowsLimit, image.height - commandY);
+      if (commandRows < 1 || commandRows > 65535) throw new Error(`Invalid raster strip height: ${commandRows}.`);
+      const commandStart = this.b.length;
       this.raw(0x1d, 0x76, 0x30, mode, rowBytes & 0xff, rowBytes >> 8,
                commandRows & 0xff, commandRows >> 8);
-      const start = commandY * rowBytes, end = (commandY + commandRows) * rowBytes;
-      for (let i = start; i < end; i++) this.b.push(image.bytes[i]);
-      this.imageBreaks.push(this.b.length);
+      const payloadStart = this.b.length;
+      const bitmapStart = commandY * rowBytes;
+      const bitmapEnd = (commandY + commandRows) * rowBytes;
+      for (let i = bitmapStart; i < bitmapEnd; i++) this.b.push(image.bytes[i]);
+      const payloadEnd = this.b.length;
+      const commandEnd = payloadEnd;
+      const expectedPayloadLength = rowBytes * commandRows;
+      if (payloadEnd - payloadStart !== expectedPayloadLength){
+        throw new Error(`Raster strip ${diagnostic.stripCount + 1} has ${payloadEnd - payloadStart} payload bytes; expected ${expectedPayloadLength}.`);
+      }
+      const headerWidth = this.b[commandStart + 4] | (this.b[commandStart + 5] << 8);
+      const headerRows = this.b[commandStart + 6] | (this.b[commandStart + 7] << 8);
+      if (this.b[commandStart] !== 0x1d || this.b[commandStart + 1] !== 0x76 ||
+          this.b[commandStart + 2] !== 0x30 || this.b[commandStart + 3] !== mode ||
+          headerWidth !== rowBytes || headerRows !== commandRows){
+        throw new Error(`Raster strip ${diagnostic.stripCount + 1} has an invalid ESC/POS header.`);
+      }
+      const strip = {
+        imageIndex, stripIndex:diagnostic.stripCount + 1,
+        startRow:commandY, rowCount:commandRows, rowBytes,
+        commandStart, payloadStart, payloadEnd, commandEnd
+      };
+      diagnostic.strips.push(strip);
+      this.imageStrips.push(strip);
+      this.imageBreaks.push(commandEnd);
+      diagnostic.stripCount++;
+      nextRow += commandRows;
     }
+    if (nextRow !== image.height) throw new Error(`Raster ended after row ${nextRow}; expected ${image.height}.`);
+    this.imageDiagnostics.push(diagnostic);
     if (adaptiveGraphics) this.raw(0x1b, 0x23, 0x23, 0x53, 0x50, 0x53, 0x4d, PT210_GRAPHICS_MODE_STANDARD);
     this.b.push(0x0a);
     return this;
@@ -634,12 +743,11 @@ class Receipt {
   text(s = ''){ for (const l of wrap(ascii(s), this.cols)) this._push(l); return this; }
   rule(ch = '-'){ this._push(ch.repeat(this.cols)); return this; }
   feed(n = 1){ this.raw(0x1b, 0x64, n); for (let i=0;i<n;i++) this.items.push({s:'',al:'l',bd:false,tl:false}); return this; }
-  build(){ return {bytes: new Uint8Array(this.b), items: this.items, imageBreaks:this.imageBreaks}; }
+  build(){ return {bytes: new Uint8Array(this.b), items: this.items, imageBreaks:this.imageBreaks,
+                   imageStrips:this.imageStrips, imageDiagnostics:this.imageDiagnostics}; }
 }
 
 /* ---- Transports: how bytes get to a printer. Swap freely. ---- */
-const CHUNK = 20, DELAY = 20, RASTER_DELAY = 20;
-const IMAGE_STRIP_DELAY = 50;
 const BLE_SERVICES = [ // common receipt-printer service UUIDs; we log what we find
   '000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2',
   '0000ff00-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb',
@@ -649,7 +757,59 @@ const BLE_WRITE_CHARACTERISTICS = [
   '49535343-8841-43f4-a8d4-ecbe34729bb3',
   '0000ff02-0000-1000-8000-00805f9b34fb'
 ];
-const log = m => { $('log').textContent = new Date().toLocaleTimeString() + '  ' + m + '\n' + $('log').textContent; };
+const log = m => {
+  const output = $('log');
+  output.textContent = (new Date().toLocaleTimeString() + '  ' + m + '\n' + output.textContent)
+    .split('\n').slice(0, 250).join('\n');
+};
+function readIntegerControl(id, min, max, label){
+  const raw = $(id).value;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || value > max){
+    throw new Error(`${label} must be a whole number from ${min} to ${max}.`);
+  }
+  return value;
+}
+function readBleSettings(){
+  return {
+    method:$('bleWriteMethod').value,
+    chunkSize:readIntegerControl('bleChunkSize', 1, 512, 'BLE chunk size'),
+    writeDelay:readIntegerControl('bleWriteDelay', 0, 2000, 'BLE write delay'),
+    rasterDelay:readIntegerControl('bleRasterDelay', 0, 2000, 'Raster write delay'),
+    stripPause:readIntegerControl('bleStripPause', 0, 5000, 'Raster strip pause')
+  };
+}
+function chooseBleWriteMethod(characteristic, requested){
+  const properties = characteristic.properties;
+  if (requested === 'with-response'){
+    if (!properties.write || typeof characteristic.writeValueWithResponse !== 'function'){
+      throw new Error('With-response BLE writes are not supported by this characteristic.');
+    }
+    return 'with-response';
+  }
+  if (requested === 'without-response'){
+    if (!properties.writeWithoutResponse || typeof characteristic.writeValueWithoutResponse !== 'function'){
+      throw new Error('Without-response BLE writes are not supported by this characteristic.');
+    }
+    return 'without-response';
+  }
+  if (requested !== 'auto') throw new Error('Choose a supported BLE write method.');
+  if (properties.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') return 'without-response';
+  if (properties.write && typeof characteristic.writeValueWithResponse === 'function') return 'with-response';
+  throw new Error('The selected characteristic supports no usable BLE write method.');
+}
+function plannedBleWriteCount(byteLength, boundaries, chunkSize){
+  let start = 0, count = 0;
+  for (const boundary of boundaries){
+    if (!Number.isSafeInteger(boundary) || boundary <= start || boundary > byteLength){
+      throw new Error('Raster command boundaries are invalid for BLE transmission.');
+    }
+    count += Math.ceil((boundary - start) / chunkSize);
+    start = boundary;
+  }
+  if (start < byteLength) count += Math.ceil((byteLength - start) / chunkSize);
+  return count;
+}
 
 const transports = {
   preview: {
@@ -698,11 +858,12 @@ const transports = {
     }
   },
   ble: {
-    label: 'Bluetooth LE (Web Bluetooth)', ch: null,
+    label: 'Bluetooth LE (Web Bluetooth)', ch: null, device: null,
     ready(){ return !!this.ch && this.ch.service.device.gatt.connected; },
     async connect(){
       if (!navigator.bluetooth) throw new Error('No Web Bluetooth in this browser. Use Chrome/Edge (Android/desktop). On iPhone: the Bluefy app.');
       const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:BLE_SERVICES});
+      this.device = dev;
       log('Picked device: ' + (dev.name || '(unnamed)'));
       const srv = await dev.gatt.connect();
       const writable = [];
@@ -717,26 +878,62 @@ const transports = {
         .map(uuid => writable.find(characteristic => characteristic.uuid.toLowerCase() === uuid))
         .find(Boolean) || writable[0] || null;
       if (!this.ch) throw new Error('Connected, but no writable characteristic found in the known services. Copy the log lines and send them to me.');
-      log('Using characteristic ' + this.ch.uuid);
+      const maxValueSize = Number.isSafeInteger(this.ch.maxValueSize) && this.ch.maxValueSize > 0 ? this.ch.maxValueSize : null;
+      log(`Using characteristic ${this.ch.uuid}; maximum write size ${maxValueSize === null ? 'not exposed by this browser' : maxValueSize + ' bytes'}.`);
+      dev.addEventListener('gattserverdisconnected', () => {
+        this.ch = null;
+        log('Printer disconnected.');
+      });
     },
     async send(rc){
       if (!this.ready()) throw new Error('Printer not connected');
-      const d = rc.bytes, breaks = rc.imageBreaks || [];
-      const chunkDelay = breaks.length ? RASTER_DELAY : DELAY;
-      let i = 0, nextBreak = 0;
-      while (i < d.length){
-        while (nextBreak < breaks.length && breaks[nextBreak] <= i) nextBreak++;
-        const boundary = nextBreak < breaks.length ? breaks[nextBreak] : d.length;
-        const end = Math.min(i + CHUNK, boundary);
-        const part = d.slice(i, end);
-        if (this.ch.properties.writeWithoutResponse) await this.ch.writeValueWithoutResponse(part);
-        else await this.ch.writeValueWithResponse(part);
-        i = end;
-        if (nextBreak < breaks.length && i === boundary){
-          nextBreak++;
-          await sleep(IMAGE_STRIP_DELAY);
-        } else await sleep(chunkDelay);
+      const settings = readBleSettings();
+      const characteristic = this.ch;
+      const writeMethod = chooseBleWriteMethod(characteristic, settings.method);
+      const maxValueSize = Number.isSafeInteger(characteristic.maxValueSize) && characteristic.maxValueSize > 0
+        ? characteristic.maxValueSize : null;
+      if (maxValueSize !== null && settings.chunkSize > maxValueSize){
+        throw new Error(`BLE chunk size ${settings.chunkSize} exceeds this characteristic's reported ${maxValueSize}-byte limit.`);
       }
+      const d = rc.bytes;
+      const strips = rc.imageStrips || [];
+      const boundaries = rc.imageBreaks || [];
+      const expectedWrites = plannedBleWriteCount(d.length, boundaries, settings.chunkSize);
+      const methodName = writeMethod === 'with-response' ? 'writeValueWithResponse' : 'writeValueWithoutResponse';
+      log(`BLE job: ${characteristic.uuid}; ${methodName}; chunk ${settings.chunkSize} B; ${expectedWrites} writes; write delay ${settings.writeDelay} ms; raster delay ${settings.rasterDelay} ms; strip pause ${settings.stripPause} ms.`);
+      if (writeMethod === 'without-response') log('BLE has no per-write acknowledgment; browser completion does not confirm printer processing.');
+      let i = 0, nextBoundary = 0, writeCount = 0, completedBytes = 0;
+      let currentStrip = null, stripStartedAt = 0;
+      const stripsByEnd = new Map(strips.map(strip => [strip.commandEnd, strip]));
+      while (i < d.length){
+        while (nextBoundary < boundaries.length && boundaries[nextBoundary] <= i) nextBoundary++;
+        const boundary = nextBoundary < boundaries.length ? boundaries[nextBoundary] : d.length;
+        const end = Math.min(i + settings.chunkSize, boundary);
+        if (!currentStrip){
+          const overlappingStrip = strips.find(strip => strip.commandStart < end && strip.commandEnd > i);
+          if (overlappingStrip){
+            currentStrip = overlappingStrip;
+            stripStartedAt = performance.now();
+          }
+        }
+        const part = d.slice(i, end);
+        if (writeMethod === 'without-response') await characteristic.writeValueWithoutResponse(part);
+        else await characteristic.writeValueWithResponse(part);
+        i = end;
+        writeCount++;
+        completedBytes += part.length;
+        const finishedStrip = stripsByEnd.get(i);
+        if (finishedStrip){
+          const elapsed = performance.now() - stripStartedAt;
+          log(`Raster image ${finishedStrip.imageIndex}, strip ${finishedStrip.stripIndex}: rows ${finishedStrip.startRow}-${finishedStrip.startRow + finishedStrip.rowCount - 1}; bytes ${finishedStrip.commandStart}-${finishedStrip.commandEnd - 1}; ${elapsed.toFixed(1)} ms, ${Math.ceil((finishedStrip.commandEnd - finishedStrip.commandStart) / settings.chunkSize)} writes.`);
+          currentStrip = null;
+          if (settings.stripPause) await sleep(settings.stripPause);
+        } else {
+          const delay = currentStrip ? settings.rasterDelay : settings.writeDelay;
+          if (delay) await sleep(delay);
+        }
+      }
+      log(`BLE job complete: ${completedBytes}/${d.length} bytes in ${writeCount}/${expectedWrites} writes.`);
     }
   }
   // Later: server: POST bytes to a Raspberry Pi (python-escpos) for USB printing.
@@ -745,7 +942,15 @@ let transport = transports.preview;
 
 /* ---- One shared print queue. Failed job stays at the front and pauses. ---- */
 const queue = []; let paused = false, busy = false;
-function enqueue(label, receipt){ queue.push({label, receipt}); renderQueue(); pump(); }
+function enqueue(label, receipt){
+  for (const image of receipt.imageDiagnostics || []){
+    log(`Raster image ${image.imageIndex}: ${image.width}×${image.height}, mode ${image.mode}, ${image.rowBytes} bytes/row, ${image.totalBytes} image bytes; ${image.stripCount} command(s), ${image.requestedRows} rows/command.`);
+    for (const strip of image.strips){
+      log(`Raster boundary ${image.imageIndex}.${strip.stripIndex}: rows ${strip.startRow}-${strip.startRow + strip.rowCount - 1}; command bytes ${strip.commandStart}-${strip.commandEnd - 1}; payload ${strip.payloadStart}-${strip.payloadEnd - 1} (${strip.payloadEnd - strip.payloadStart} B).`);
+    }
+  }
+  queue.push({label, receipt}); renderQueue(); pump();
+}
 async function pump(){
   if (busy) return; busy = true;
   while (queue.length && !paused){
@@ -1028,16 +1233,186 @@ const api = async (path, body) => {
   return result;
 };
 const who = i => `P${i+1} ${players[i].name}`;
+function setBlackPixel(bytes, rowBytes, x, y){
+  bytes[y * rowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+}
+function setBitmapPixel(image, x, y, black){
+  if (x < 0 || x >= image.width || y < 0 || y >= image.height) return;
+  const index = y * Math.ceil(image.width / 8) + (x >> 3);
+  const mask = 0x80 >> (x & 7);
+  if (black) setBlackPixel(image.bytes, Math.ceil(image.width / 8), x, y);
+  else image.bytes[index] &= ~mask;
+}
+function makeBitmapPreview(image){
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width; canvas.height = image.height;
+  const context = canvas.getContext('2d');
+  const pixels = context.createImageData(image.width, image.height);
+  const rowBytes = Math.ceil(image.width / 8);
+  for (let y = 0; y < image.height; y++){
+    for (let x = 0; x < image.width; x++){
+      const black = image.bytes[y * rowBytes + (x >> 3)] & (0x80 >> (x & 7));
+      const offset = (y * image.width + x) * 4;
+      const value = black ? 0 : 255;
+      pixels.data[offset] = pixels.data[offset + 1] = pixels.data[offset + 2] = value;
+      pixels.data[offset + 3] = 255;
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+const DIGIT_GLYPHS = {
+  '0':['111','101','101','101','111'], '1':['010','110','010','010','111'],
+  '2':['111','001','111','100','111'], '3':['111','001','111','001','111'],
+  '4':['101','101','111','001','001'], '5':['111','100','111','001','111'],
+  '6':['111','100','111','101','111'], '7':['111','001','010','010','010'],
+  '8':['111','101','111','101','111'], '9':['111','101','111','001','111']
+};
+function drawBitmapNumber(image, value, x, y){
+  String(value).split('').forEach((digit, digitIndex) => {
+    const glyph = DIGIT_GLYPHS[digit];
+    if (!glyph) return;
+    glyph.forEach((row, rowIndex) => {
+      for (let column = 0; column < row.length; column++){
+        if (row[column] === '1') setBitmapPixel(image, x + digitIndex * 4 + column, y + rowIndex, true);
+      }
+    });
+  });
+}
+function makePrinterDiagnosticBitmap(mode, fullStripRows){
+  const width = mode === 3 ? 192 : 384;
+  const height = mode === 3 ? 192 : 384;
+  const rowBytes = Math.ceil(width / 8);
+  const image = {
+    width, height, bytes:new Uint8Array(rowBytes * height),
+    printMode:mode, stripRows:mode === 0 ? fullStripRows : undefined
+  };
+  const bayer = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+  for (let y = 0; y < height; y++){
+    for (let x = 0; x < width; x++){
+      let black;
+      if (y < height * 0.125) black = Math.floor(y / 8) % 2 === 0;
+      else if (y < height * 0.29) black = y % 2 === 0;
+      else if (y < height * 0.67){
+        const gray = Math.round(x * 255 / Math.max(1, width - 1));
+        black = gray < bayer[y & 3][x & 3] * 16 + 8;
+      } else black = y % 32 < 2 || (y % 32 === 2 && x % 16 < 8);
+      if (black) setBitmapPixel(image, x, y, true);
+    }
+  }
+  for (let y = 0; y < height; y++){
+    setBitmapPixel(image, 8, y, true);
+    setBitmapPixel(image, width - 9, y, true);
+  }
+  const boundaryInterval = mode === 3 ? IMAGE_TRANSFER_ROWS / 2
+    : fullStripRows === 'single' ? IMAGE_TRANSFER_ROWS : fullStripRows;
+  let marker = 1;
+  for (let y = boundaryInterval; y < height; y += boundaryInterval){
+    for (let x = 0; x < width; x++) setBitmapPixel(image, x, y, true);
+    drawBitmapNumber(image, marker++, 24, y + 1);
+  }
+  image.preview = makeBitmapPreview(image);
+  validateRasterBitmap(image);
+  return image;
+}
+function verifyRasterEncodingCase(width, height, mode, stripRows){
+  const rowBytes = Math.ceil(width / 8);
+  const bytes = new Uint8Array(rowBytes * height);
+  for (let y = 0; y < height; y++){
+    if (y % 2 === 0) bytes[y * rowBytes] |= 0x80;
+    if (width % 8) bytes[(y + 1) * rowBytes - 1] |= 0x80 >> ((width - 1) & 7);
+    else bytes[(y + 1) * rowBytes - 1] |= 0x01;
+  }
+  const image = {width, height, bytes, printMode:mode, stripRows};
+  validateRasterBitmap(image);
+  const receipt = new Receipt();
+  receipt.image(image);
+  const built = receipt.build();
+  const expectedRows = mode === 3 ? IMAGE_TRANSFER_ROWS / 2
+    : stripRows === 'single' ? height : stripRows;
+  let nextRow = 0;
+  for (let index = 0; index < built.imageStrips.length; index++){
+    const strip = built.imageStrips[index];
+    const expectedCount = Math.min(expectedRows, height - nextRow);
+    if (strip.startRow !== nextRow || strip.rowCount !== expectedCount){
+      throw new Error(`Rows ${nextRow}-${nextRow + expectedCount - 1} were not encoded as one contiguous strip.`);
+    }
+    if (index && strip.commandStart !== built.imageStrips[index - 1].commandEnd){
+      throw new Error('Raster commands in one image are not contiguous; an unexpected byte was inserted between strips.');
+    }
+    const header = strip.commandStart;
+    const headerWidth = built.bytes[header + 4] | (built.bytes[header + 5] << 8);
+    const headerRows = built.bytes[header + 6] | (built.bytes[header + 7] << 8);
+    const payloadLength = strip.payloadEnd - strip.payloadStart;
+    if (built.bytes[header] !== 0x1d || built.bytes[header + 1] !== 0x76 ||
+        built.bytes[header + 2] !== 0x30 || built.bytes[header + 3] !== mode ||
+        headerWidth !== rowBytes || headerRows !== expectedCount ||
+        payloadLength !== rowBytes * expectedCount ||
+        built.imageBreaks[index] !== strip.commandEnd){
+      throw new Error(`Invalid ESC/POS header or payload for strip ${index + 1}.`);
+    }
+    const payloadRowStart = nextRow * rowBytes;
+    for (let offset = 0; offset < payloadLength; offset++){
+      if (built.bytes[strip.payloadStart + offset] !== bytes[payloadRowStart + offset]){
+        throw new Error(`Bitmap payload differs at source byte ${payloadRowStart + offset}.`);
+      }
+    }
+    nextRow += expectedCount;
+  }
+  if (nextRow !== height) throw new Error(`Raster strips ended at row ${nextRow}; expected ${height}.`);
+  return built.imageStrips.length;
+}
+function runRasterEncodingChecks(){
+  let cases = 0, strips = 0;
+  const packed = new Uint8Array(4);
+  const packedRowBytes = 2;
+  [0, 7, 8, 12].forEach(x => setBlackPixel(packed, packedRowBytes, x, 0));
+  [1, 6, 9].forEach(x => setBlackPixel(packed, packedRowBytes, x, 1));
+  if (packed[0] !== 0x81 || packed[1] !== 0x88 ||
+      packed[2] !== 0x42 || packed[3] !== 0x40){
+    throw new Error('Black pixels were not packed MSB-first with one bit per pixel.');
+  }
+  validateRasterBitmap({width:13, height:2, bytes:packed});
+  for (const width of [13, 17, 383]){
+    for (const mode of [0, 3]){
+      for (const rows of FULL_RASTER_ROW_OPTIONS.concat(['single'])){
+        strips += verifyRasterEncodingCase(width, 53, mode, rows);
+        cases++;
+      }
+    }
+  }
+  return {cases, strips};
+}
+function printPrinterDiagnostic(){
+  const fullStripRows = getFullRasterStripRows();
+  const mode = Number($('imageResolution').value) === 0.5 ? 3 : 0;
+  const image = makePrinterDiagnosticBitmap(mode, fullStripRows);
+  const receipt = new Receipt();
+  receipt.bold(true).text(`PT-210 RASTER TEST - MODE ${mode}`).bold(false);
+  receipt.text(`SIZE ${image.width} X ${image.height}; STRIPS ${mode === 3 ? 12 : fullStripRows}`);
+  receipt.text('Bars, alternating rows, gradient, references, numbered boundaries.');
+  receipt.image(image);
+  if ($('repeatPrinterDiagnostic').checked) receipt.image(image);
+  receipt.bold(true).text('END OF DIAGNOSTIC PATTERN').bold(false).feed(3);
+  const built = receipt.build();
+  enqueue('PT-210 diagnostic pattern', built);
+  $('printerDiagnosticStatus').textContent = `Queued ${mode === 3 ? 'Half' : 'Full'}-mode diagnostic pattern.`;
+}
 function loadArt(url){
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
+        if (!Number.isFinite(img.naturalWidth) || !Number.isFinite(img.naturalHeight) ||
+            img.naturalWidth < 1 || img.naturalHeight < 1){
+          throw new Error('Artwork has invalid source dimensions.');
+        }
         const scale = Math.min(384 / img.naturalWidth, 400 / img.naturalHeight);
         const width = Math.max(1, Math.round(img.naturalWidth * scale));
         const height = Math.max(1, Math.round(img.naturalHeight * scale));
         const resolutionScale = Number($('imageResolution').value);
+        if (resolutionScale !== 0.5 && resolutionScale !== 1) throw new Error('Choose a supported image resolution.');
         const workWidth = Math.max(1, Math.round(width * resolutionScale));
         const workHeight = Math.max(1, Math.round(height * resolutionScale));
         const canvas = document.createElement('canvas');
@@ -1083,7 +1458,7 @@ function loadArt(url){
             const value = Math.max(0, Math.min(255, corrected + current[x+1]));
             const quantized = value < 128 ? 0 : 255;
             const error = value - quantized;
-            if (quantized === 0) workBytes[y * workRowBytes + (x >> 3)] |= 0x80 >> (x & 7);
+            if (quantized === 0) setBlackPixel(workBytes, workRowBytes, x, y);
             const direction = reverse ? -1 : 1;
             if (x + direction >= 0 && x + direction < workWidth)
               current[x + direction + 1] += error / 8;
@@ -1115,15 +1490,18 @@ function loadArt(url){
           }
         }
         previewCtx.putImageData(preview, 0, 0);
-        resolve({
+        const bitmap = {
           width:workWidth,
           height:workHeight,
           bytes:workBytes,
           printMode:resolutionScale < 1 ? 3 : 0,
-            adaptiveGraphics:resolutionScale === 1 && $('pt210AdaptiveGraphics').checked,
+          stripRows:resolutionScale === 1 ? getFullRasterStripRows() : undefined,
+          adaptiveGraphics:resolutionScale === 1 && $('pt210AdaptiveGraphics').checked,
           original:url,
           preview:previewCanvas.toDataURL('image/png')
-        });
+        };
+        validateRasterBitmap(bitmap);
+        resolve(bitmap);
       } catch (e){ reject(new Error('Could not convert card art: ' + e.message)); }
     };
     img.onerror = () => reject(new Error('Could not load card art image.'));
@@ -1188,7 +1566,9 @@ async function searchPrintCards(){
     for (const [index, card] of printCardResults.entries()){
       const option = document.createElement('option');
       option.value = String(index);
-      option.textContent = `${card.name} — ${card.set_name} (${card.set.toUpperCase()} ${card.collector_number})`;
+      const shortSetName = card.set_name.length > 16 ? `${card.set_name.slice(0, 15)}…` : card.set_name;
+      option.textContent = `${card.set.toUpperCase()} ${card.collector_number} — ${shortSetName}`;
+      option.title = `${card.name} — ${card.set_name} (${card.set.toUpperCase()} ${card.collector_number})`;
       results.appendChild(option);
     }
     results.disabled = !printCardResults.length;
@@ -2480,14 +2860,7 @@ async function renderPlayerPhase(state){
         const images = document.createElement('div');
         images.className = 'draft-card-entry-images';
         addDraftCardImage(images, card, 'draft-card-entry-image');
-        const content = document.createElement('div');
-        content.className = 'draft-card-entry-content';
-        const name = document.createElement('strong');
-        name.textContent = card.name;
-        const details = document.createElement('span');
-        details.textContent = draftCardDetails(card);
-        content.append(name, details);
-        item.append(images, content);
+        item.append(images);
         container.appendChild(item);
       });
       const actions = document.createElement('div');
@@ -2515,12 +2888,8 @@ async function renderPlayerPhase(state){
         const button = document.createElement('button');
         button.className = 'draft-card';
         button.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-label', `Select ${card.name}`);
         addDraftCardImage(button, card, 'draft-card-image');
-        const name = document.createElement('strong');
-        name.textContent = card.name;
-        const details = document.createElement('span');
-        details.textContent = draftCardDetails(card);
-        button.append(name, details);
         button.onclick = () => {
           if (selectedDraftIndices.has(index)){
             selectedDraftIndices.delete(index);
@@ -2542,20 +2911,11 @@ async function renderPlayerPhase(state){
     draft.pack.forEach((card, index) => {
       const button = document.createElement('button');
       button.className = 'draft-card';
+      button.setAttribute('aria-label', `Pick ${card.name}`);
       addDraftCardImage(button, card, 'draft-card-image');
-      const name = document.createElement('strong');
-      name.textContent = card.name;
-      const details = document.createElement('span');
-      details.textContent = draftCardDetails(card);
-      button.append(name, details);
       button.onclick = () => submitDraftPick(index);
       container.appendChild(button);
     });
-  }
-  function draftCardDetails(card){
-    const face = card.faces[0] || {};
-    return [face.mana_cost, face.type_line, face.oracle_text, `${card.set_name || card.set} ${card.collector_number}`]
-      .filter(Boolean).join(' — ');
   }
   async function submitWinstonAction(action, draft){
     if (playerBusy) return;
@@ -2684,32 +3044,7 @@ async function renderPlayerPhase(state){
       entry.className = 'draft-card-entry';
       const images = document.createElement('div');
       images.className = 'draft-card-entry-images';
-      card.faces.forEach((_, faceIndex) => {
-        addDraftCardImage(images, card, 'draft-card-entry-image', faceIndex);
-      });
-      if (!images.childElementCount) addDraftCardImage(images, card, 'draft-card-entry-image');
-      const content = document.createElement('div');
-      content.className = 'draft-card-entry-content';
-      const heading = document.createElement('h3');
-      heading.textContent = `${card.name} (${card.set.toUpperCase()} ${card.collector_number})`;
-      content.appendChild(heading);
-      const faces = card.faces.length ? card.faces : [{}];
-      faces.forEach((face, faceIndex) => {
-        const details = document.createElement('div');
-        details.className = 'draft-card-entry-text';
-        const lines = [];
-        if (faces.length > 1) lines.push(face.name || `Face ${faceIndex + 1}`);
-        if (face.mana_cost) lines.push(`Mana cost: ${face.mana_cost}`);
-        if (face.type_line) lines.push(face.type_line);
-        if (face.oracle_text) lines.push(face.oracle_text);
-        if (face.flavor_text) lines.push(`Flavor text: ${face.flavor_text}`);
-        if (face.power !== undefined && face.power !== null &&
-            face.toughness !== undefined && face.toughness !== null) lines.push(`${face.power}/${face.toughness}`);
-        if (face.loyalty !== undefined && face.loyalty !== null) lines.push(`Loyalty: ${face.loyalty}`);
-        if (face.defense !== undefined && face.defense !== null) lines.push(`Defense: ${face.defense}`);
-        details.textContent = lines.join('\n');
-        content.appendChild(details);
-      });
+      addDraftCardImage(images, card, 'draft-card-entry-image');
       const actions = document.createElement('div');
       actions.className = 'draft-card-decisions';
       for (const [decision, label] of [['confirmed','Confirm'], ['considered','Consider'], ['rejected','Reject']]){
@@ -2717,6 +3052,7 @@ async function renderPlayerPhase(state){
         button.type = 'button';
         button.dataset.decision = decision;
         button.textContent = label;
+        button.setAttribute('aria-label', `${label} ${card.name}`);
         button.setAttribute('aria-pressed', String(decision === draftCardDecisions[index]));
         button.onclick = () => {
           draftCardDecisions[index] = decision;
@@ -2727,8 +3063,7 @@ async function renderPlayerPhase(state){
         };
         actions.appendChild(button);
       }
-      content.appendChild(actions);
-      entry.append(images, content);
+      entry.append(images, actions);
       container.appendChild(entry);
     });
     const previousBasics = previousBuild && previousBuild.basics || {};
@@ -3133,7 +3468,10 @@ async function searchTokens(){
     for (const [index, result] of tokenSearchResults.entries()){
       const option = document.createElement('option');
       option.value = String(index);
-      option.textContent = result.label;
+      const shortName = result.card.name.length > 16
+        ? `${result.card.name.slice(0, 15)}…` : result.card.name;
+      option.textContent = `${shortName} (${result.card.set.toUpperCase()} ${result.card.collector_number})`;
+      option.title = result.label;
       results.appendChild(option);
     }
     $('printSelectedToken').disabled = !tokenSearchResults.length;
@@ -3426,6 +3764,23 @@ const updateAdaptiveGraphicsAvailability = () => {
 };
 $('imageResolution').onchange = updateAdaptiveGraphicsAvailability;
 updateAdaptiveGraphicsAvailability();
+$('printPrinterDiagnostic').onclick = () => {
+  try { printPrinterDiagnostic(); }
+  catch (e){
+    $('printerDiagnosticStatus').textContent = e.message;
+    log('DIAGNOSTIC ERROR: ' + e.message);
+  }
+};
+$('runRasterSelfTest').onclick = () => {
+  try {
+    const result = runRasterEncodingChecks();
+    $('printerDiagnosticStatus').textContent = `Passed ${result.cases} encoding cases across ${result.strips} raster commands. No printer connection required.`;
+    log(`Raster self-test passed: ${result.cases} bitmap/mode/strip cases, ${result.strips} commands.`);
+  } catch (e){
+    $('printerDiagnosticStatus').textContent = 'Encoding check failed: ' + e.message;
+    log('RASTER SELF-TEST FAILED: ' + e.message);
+  }
+};
 window.addEventListener('error', e => log('SCRIPT ERROR: ' + e.message));
 window.addEventListener('unhandledrejection', e => log('ERROR: ' + (e.reason && e.reason.message || e.reason)));
 renderHostHelp(); stat(); renderQueue();
