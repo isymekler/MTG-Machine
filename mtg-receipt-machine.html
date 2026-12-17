@@ -176,6 +176,7 @@ legend{font-weight:700;padding:0 5px}
       <div class="printer-diagnostic-controls">
         <label for="fullRasterStripRows">Full-DPI raster rows per command
           <select id="fullRasterStripRows">
+            <option value="1">1 row</option>
             <option value="8">8 rows</option>
             <option value="12">12 rows</option>
             <option value="16">16 rows</option>
@@ -207,6 +208,7 @@ legend{font-weight:700;padding:0 5px}
       <p class="muted">20 bytes is the conservative BLE default. Web Bluetooth may not expose the negotiated MTU or a maximum write size; if a characteristic reports a limit, larger chunks are rejected. A write response confirms a GATT write, not that the printer has physically printed it. The PT-210 readiness protocol is not currently known.</p>
       <label><input id="repeatPrinterDiagnostic" type="checkbox"> Print the diagnostic image twice in one job</label>
       <div class="printer-diagnostic-actions">
+        <button id="applyPt210TestProfile" type="button">Apply 384px / 1-row test settings</button>
         <button id="printPrinterDiagnostic" type="button">Print PT-210 diagnostic pattern</button>
         <button id="runRasterSelfTest" type="button">Check bitmap and raster encoding</button>
       </div>
@@ -632,7 +634,7 @@ function wrap(s, cols){
   return out;
 }
 const IMAGE_TRANSFER_ROWS = 24;
-const FULL_RASTER_ROW_OPTIONS = [8, 12, 16, 24, 48];
+const FULL_RASTER_ROW_OPTIONS = [1, 8, 12, 16, 24, 48];
 const PT210_GRAPHICS_MODE_STANDARD = 0x30;
 const PT210_GRAPHICS_MODE_ADAPTIVE = 0x31;
 function getFullRasterStripRows(value = $('fullRasterStripRows').value){
@@ -760,7 +762,7 @@ const BLE_WRITE_CHARACTERISTICS = [
 const log = m => {
   const output = $('log');
   output.textContent = (new Date().toLocaleTimeString() + '  ' + m + '\n' + output.textContent)
-    .split('\n').slice(0, 250).join('\n');
+    .split('\n').slice(0, 2000).join('\n');
 };
 function readIntegerControl(id, min, max, label){
   const raw = $(id).value;
@@ -904,6 +906,7 @@ const transports = {
       if (writeMethod === 'without-response') log('BLE has no per-write acknowledgment; browser completion does not confirm printer processing.');
       let i = 0, nextBoundary = 0, writeCount = 0, completedBytes = 0;
       let currentStrip = null, stripStartedAt = 0;
+      const stripTimingLines = [];
       const stripsByEnd = new Map(strips.map(strip => [strip.commandEnd, strip]));
       while (i < d.length){
         while (nextBoundary < boundaries.length && boundaries[nextBoundary] <= i) nextBoundary++;
@@ -925,7 +928,8 @@ const transports = {
         const finishedStrip = stripsByEnd.get(i);
         if (finishedStrip){
           const elapsed = performance.now() - stripStartedAt;
-          log(`Raster image ${finishedStrip.imageIndex}, strip ${finishedStrip.stripIndex}: rows ${finishedStrip.startRow}-${finishedStrip.startRow + finishedStrip.rowCount - 1}; bytes ${finishedStrip.commandStart}-${finishedStrip.commandEnd - 1}; ${elapsed.toFixed(1)} ms, ${Math.ceil((finishedStrip.commandEnd - finishedStrip.commandStart) / settings.chunkSize)} writes.`);
+          stripTimingLines.push(`Raster image ${finishedStrip.imageIndex}, strip ${finishedStrip.stripIndex}: rows ${finishedStrip.startRow}-${finishedStrip.startRow + finishedStrip.rowCount - 1}; bytes ${finishedStrip.commandStart}-${finishedStrip.commandEnd - 1}; ${elapsed.toFixed(1)} ms, ${Math.ceil((finishedStrip.commandEnd - finishedStrip.commandStart) / settings.chunkSize)} writes.`);
+          if (stripTimingLines.length >= 32) log(stripTimingLines.splice(0).join('\n'));
           currentStrip = null;
           if (settings.stripPause) await sleep(settings.stripPause);
         } else {
@@ -933,7 +937,7 @@ const transports = {
           if (delay) await sleep(delay);
         }
       }
-      log(`BLE job complete: ${completedBytes}/${d.length} bytes in ${writeCount}/${expectedWrites} writes.`);
+      log(`${stripTimingLines.join('\n')}${stripTimingLines.length ? '\n' : ''}BLE job complete: ${completedBytes}/${d.length} bytes in ${writeCount}/${expectedWrites} writes.`);
     }
   }
   // Later: server: POST bytes to a Raspberry Pi (python-escpos) for USB printing.
@@ -944,10 +948,10 @@ let transport = transports.preview;
 const queue = []; let paused = false, busy = false;
 function enqueue(label, receipt){
   for (const image of receipt.imageDiagnostics || []){
-    log(`Raster image ${image.imageIndex}: ${image.width}×${image.height}, mode ${image.mode}, ${image.rowBytes} bytes/row, ${image.totalBytes} image bytes; ${image.stripCount} command(s), ${image.requestedRows} rows/command.`);
-    for (const strip of image.strips){
-      log(`Raster boundary ${image.imageIndex}.${strip.stripIndex}: rows ${strip.startRow}-${strip.startRow + strip.rowCount - 1}; command bytes ${strip.commandStart}-${strip.commandEnd - 1}; payload ${strip.payloadStart}-${strip.payloadEnd - 1} (${strip.payloadEnd - strip.payloadStart} B).`);
-    }
+    const boundaries = image.strips.map(strip =>
+      `Raster boundary ${image.imageIndex}.${strip.stripIndex}: rows ${strip.startRow}-${strip.startRow + strip.rowCount - 1}; command bytes ${strip.commandStart}-${strip.commandEnd - 1}; payload ${strip.payloadStart}-${strip.payloadEnd - 1} (${strip.payloadEnd - strip.payloadStart} B).`
+    ).join('\n');
+    log(`Raster image ${image.imageIndex}: ${image.width}×${image.height}, mode ${image.mode}, ${image.rowBytes} bytes/row, ${image.totalBytes} image bytes; ${image.stripCount} command(s), ${image.requestedRows} rows/command.${boundaries ? '\n' + boundaries : ''}`);
   }
   queue.push({label, receipt}); renderQueue(); pump();
 }
@@ -1305,7 +1309,8 @@ function makePrinterDiagnosticBitmap(mode, fullStripRows){
     setBitmapPixel(image, width - 9, y, true);
   }
   const boundaryInterval = mode === 3 ? IMAGE_TRANSFER_ROWS / 2
-    : fullStripRows === 'single' ? IMAGE_TRANSFER_ROWS : fullStripRows;
+    : fullStripRows === 'single' ? IMAGE_TRANSFER_ROWS
+    : fullStripRows === 1 ? 16 : fullStripRows;
   let marker = 1;
   for (let y = boundaryInterval; y < height; y += boundaryInterval){
     for (let x = 0; x < width; x++) setBitmapPixel(image, x, y, true);
@@ -1383,6 +1388,18 @@ function runRasterEncodingChecks(){
   }
   return {cases, strips};
 }
+function applyPt210TestProfile(){
+  $('imageResolution').value = '1';
+  $('fullRasterStripRows').value = '1';
+  $('bleWriteMethod').value = 'with-response';
+  $('bleChunkSize').value = '20';
+  $('bleWriteDelay').value = '40';
+  $('bleRasterDelay').value = '40';
+  $('bleStripPause').value = '100';
+  updateAdaptiveGraphicsAvailability();
+  $('printerDiagnosticStatus').textContent =
+    'Test profile applied: 384×384 Full-mode pattern, 1 row/command, 20-byte chunks, 40 ms write/raster delays, 100 ms strip pause, with-response. Select Bluetooth LE and connect before printing.';
+}
 function printPrinterDiagnostic(){
   const fullStripRows = getFullRasterStripRows();
   const mode = Number($('imageResolution').value) === 0.5 ? 3 : 0;
@@ -1390,6 +1407,7 @@ function printPrinterDiagnostic(){
   const receipt = new Receipt();
   receipt.bold(true).text(`PT-210 RASTER TEST - MODE ${mode}`).bold(false);
   receipt.text(`SIZE ${image.width} X ${image.height}; STRIPS ${mode === 3 ? 12 : fullStripRows}`);
+  if (mode === 0 && fullStripRows === 1) receipt.text('Reference boundary marks every 16 rows; raster commands remain 1 row each.');
   receipt.text('Bars, alternating rows, gradient, references, numbered boundaries.');
   receipt.image(image);
   if ($('repeatPrinterDiagnostic').checked) receipt.image(image);
@@ -3764,6 +3782,7 @@ const updateAdaptiveGraphicsAvailability = () => {
 };
 $('imageResolution').onchange = updateAdaptiveGraphicsAvailability;
 updateAdaptiveGraphicsAvailability();
+$('applyPt210TestProfile').onclick = applyPt210TestProfile;
 $('printPrinterDiagnostic').onclick = () => {
   try { printPrinterDiagnostic(); }
   catch (e){
