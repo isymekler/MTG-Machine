@@ -163,7 +163,7 @@ legend{font-weight:700;padding:0 5px}
       <button id="pause">Pause</button><button id="clearq">Clear queue</button>
       <label><input type="checkbox" id="artmode" checked> art mode (include grayscale art)</label>
     </div>
-    <p class="muted">Full 203-DPI printing is the default. Change image, raster, and Bluetooth settings under Testing Environment → Advanced Printer Settings.</p>
+    <p class="muted">Half-detail printing remains the safer default. Change image, raster, and Bluetooth settings under Testing Environment → Advanced Printer Settings.</p>
   </section>
 
   <section id="directPrintSection" hidden>
@@ -239,13 +239,16 @@ legend{font-weight:700;padding:0 5px}
     </div>
     <div id="advancedPrinterSettingsPage" hidden>
       <div class="page-heading"><h2>Advanced Printer Settings</h2><button id="backToTestingHome">Back to Testing Environment</button></div>
-      <p class="muted">These are global print settings. Defaults: Full 203-DPI output, 1 row per raster command, 20-byte no-response BLE writes, and no added write or strip delays.</p>
-      <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">16</span></label>
-      <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="16">
+      <p class="muted">These are global print settings. Defaults use Full detail, 1-row raster commands, 20-byte no-response BLE writes, a 1 ms delay between writes, a 1 ms raster-write delay, and a 1 ms pause after each raster command.</p>
+      <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">32</span></label>
+      <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="32">
+      <label for="imageMidtoneGamma">Midtone gamma (lower is lighter): <span id="imageMidtoneGammaValue">0.45</span></label>
+      <input id="imageMidtoneGamma" type="range" min="20" max="140" step="5" value="45">
+      <small>Adjusts grayscale before dithering. Values below 1 lighten the midtones; 1 leaves them unchanged.</small>
       <label for="imageResolution">Image detail</label>
       <select id="imageResolution">
-        <option value="1" selected>Full (203 dpi)</option>
         <option value="0.5">Half detail (approx. 101 dpi)</option>
+        <option value="1" selected>Full (203 dpi; default)</option>
       </select>
       <small>Full detail uses the selected raster strips. Half detail retains 12 source rows per command with ESC/POS 2x scaling.</small>
       <label><input id="pt210AdaptiveGraphics" type="checkbox"> Try PT-210 adaptive-speed graphics (experimental; Full detail only)</label>
@@ -275,19 +278,19 @@ legend{font-weight:700;padding:0 5px}
             <input id="bleChunkSize" type="number" min="1" max="512" step="1" value="20">
           </label>
           <label for="bleWriteDelay">Delay between writes (ms)
-            <input id="bleWriteDelay" type="number" min="0" max="2000" step="1" value="0">
+            <input id="bleWriteDelay" type="number" min="0" max="2000" step="1" value="1">
           </label>
           <label for="bleRasterDelay">Raster write delay (ms)
-            <input id="bleRasterDelay" type="number" min="0" max="2000" step="1" value="0">
+            <input id="bleRasterDelay" type="number" min="0" max="2000" step="1" value="1">
           </label>
           <label for="bleStripPause">Pause after each raster command (ms)
-            <input id="bleStripPause" type="number" min="0" max="5000" step="1" value="0">
+            <input id="bleStripPause" type="number" min="0" max="5000" step="1" value="1">
           </label>
         </div>
         <p class="muted">Web Bluetooth may not expose the negotiated MTU or a maximum write size. If a characteristic reports a limit, larger chunks are rejected. A write response confirms a GATT write, not physical printing; the PT-210 readiness protocol is not known.</p>
         <label><input id="repeatPrinterDiagnostic" type="checkbox"> Print the diagnostic image twice in one job</label>
         <div class="printer-diagnostic-actions">
-          <button id="applyPt210TestProfile" type="button">Reset to recommended print settings</button>
+          <button id="restorePrinterDefaults" type="button">Reset to printer defaults</button>
           <button id="generateRasterComparison" type="button">Generate and verify raw 384×64 image</button>
           <button id="downloadRasterComparison" type="button" disabled>Save exact 3,072-byte bitmap</button>
           <button id="printRasterCommandComparison" type="button" disabled>Print previewed raster comparison</button>
@@ -1531,17 +1534,17 @@ function runRasterEncodingChecks(){
   cases++;
   return {cases, strips};
 }
-function applyPt210TestProfile(){
+function restorePrinterDefaults(){
   $('imageResolution').value = '1';
   $('fullRasterStripRows').value = '1';
   $('bleWriteMethod').value = 'without-response';
   $('bleChunkSize').value = '20';
-  $('bleWriteDelay').value = '0';
-  $('bleRasterDelay').value = '0';
-  $('bleStripPause').value = '0';
+  $('bleWriteDelay').value = '1';
+  $('bleRasterDelay').value = '1';
+  $('bleStripPause').value = '1';
   updateAdaptiveGraphicsAvailability();
   $('printerDiagnosticStatus').textContent =
-    'Recommended settings applied: Full mode, 1 row/command, 20-byte chunks, zero added delays, without-response writes. Select Bluetooth LE and connect before printing.';
+    'Printer defaults restored: Full detail, 1-row raster commands, 20-byte no-response writes, and 1 ms pacing.';
 }
 function printPrinterDiagnostic(){
   const fullStripRows = getFullRasterStripRows();
@@ -1642,11 +1645,13 @@ function loadArt(url){
         };
         const low = percentile(0.02), high = Math.max(low + 1, percentile(0.98));
         const shadowLift = Number($('imageShadowLift').value);
+        const midtoneGamma = Number($('imageMidtoneGamma').value) / 100;
         for (let i = 0; i < gray.length; i++){
-          const value = Math.max(0, Math.min(255, (gray[i] - low) * 255 / (high - low)));
-          gray[i] = value < 128
-            ? value + shadowLift * (1 - value / 128)
-            : value;
+          const normalized = Math.max(0, Math.min(255, (gray[i] - low) * 255 / (high - low)));
+          const lifted = normalized < 128
+            ? normalized + shadowLift * (1 - normalized / 128)
+            : normalized;
+          gray[i] = 255 * Math.pow(lifted / 255, midtoneGamma);
         }
 
         const workRowBytes = Math.ceil(workWidth / 8);
@@ -3841,6 +3846,9 @@ $('openStandaloneCounters').onclick = () => $('counterDialog').showModal();
 $('imageShadowLift').oninput = () => {
   $('imageShadowLiftValue').textContent = $('imageShadowLift').value;
 };
+$('imageMidtoneGamma').oninput = () => {
+  $('imageMidtoneGammaValue').textContent = (Number($('imageMidtoneGamma').value) / 100).toFixed(2);
+};
 $('pause').onclick = () => { paused = !paused; renderQueue(); if (!paused) pump(); };
 $('clearq').onclick = () => { queue.length = 0; renderQueue(); };
 $('hostCreate').onclick = createHostGame;
@@ -3980,7 +3988,7 @@ const updateAdaptiveGraphicsAvailability = () => {
 };
 $('imageResolution').onchange = updateAdaptiveGraphicsAvailability;
 updateAdaptiveGraphicsAvailability();
-$('applyPt210TestProfile').onclick = applyPt210TestProfile;
+$('restorePrinterDefaults').onclick = restorePrinterDefaults;
 $('generateRasterComparison').onclick = () => {
   try { generateRasterComparisonPreview(); }
   catch (e){
