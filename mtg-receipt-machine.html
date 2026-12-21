@@ -93,6 +93,10 @@ legend{font-weight:700;padding:0 5px}
 .search-row button{flex:none}
 .print-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .print-tools button{margin:0}
+.printing-preview{display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px;margin:10px 0;padding:10px;border:1px solid #dfe5dd;border-radius:10px;background:#fbfcfa}
+.printing-preview img{display:block;width:min(220px,100%);max-height:320px;object-fit:contain}
+.printing-preview figcaption{white-space:pre-line}
+.printing-preview-unavailable{align-self:center;color:#69756b}
 .printer-diagnostics{margin-top:16px;padding:12px;border:1px solid #dfe5dd;border-radius:12px;background:#fbfcfa}
 .printer-diagnostics summary{font-weight:750;cursor:pointer}
 .printer-diagnostic-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0}
@@ -175,6 +179,7 @@ legend{font-weight:700;padding:0 5px}
     </div>
     <label for="printCardResults">Paper printings</label>
     <select id="printCardResults" size="5" aria-label="Paper printings" disabled></select>
+    <div id="printCardPreview" aria-live="polite"></div>
     <div class="print-tools">
       <button id="printSelectedCard" disabled>Print selected card</button>
       <button id="openStandaloneToken">Print a token</button>
@@ -242,8 +247,8 @@ legend{font-weight:700;padding:0 5px}
       <p class="muted">These are global print settings. Defaults use Full detail, 1-row raster commands, 20-byte no-response BLE writes, a 1 ms delay between writes, a 1 ms raster-write delay, and a 1 ms pause after each raster command.</p>
       <label for="imageShadowLift">Shadow lift (highlights preserved): <span id="imageShadowLiftValue">32</span></label>
       <input id="imageShadowLift" type="range" min="0" max="96" step="8" value="32">
-      <label for="imageMidtoneGamma">Midtone gamma (lower is lighter): <span id="imageMidtoneGammaValue">0.45</span></label>
-      <input id="imageMidtoneGamma" type="range" min="20" max="140" step="5" value="45">
+      <label for="imageMidtoneGamma">Midtone gamma (lower is lighter): <span id="imageMidtoneGammaValue">0.48</span></label>
+      <input id="imageMidtoneGamma" type="range" min="20" max="140" step="1" value="48">
       <small>Adjusts grayscale before dithering. Values below 1 lighten the midtones; 1 leaves them unchanged.</small>
       <label for="imageResolution">Image detail</label>
       <select id="imageResolution">
@@ -555,6 +560,7 @@ legend{font-weight:700;padding:0 5px}
   <input id="tokenSearch" type="text" placeholder="For example: Treasure or Goblin">
   <button id="searchTokens" type="button">Search tokens</button>
   <select id="tokenResults" size="7" aria-label="Token search results"></select>
+  <div id="tokenPreview" aria-live="polite"></div>
   <p id="tokenStatus" class="muted" role="status"></p>
   <div class="tutor-actions">
     <button id="printSelectedToken" type="button" disabled>Print selected token</button>
@@ -1536,6 +1542,8 @@ function runRasterEncodingChecks(){
 }
 function restorePrinterDefaults(){
   $('imageResolution').value = '1';
+  $('imageMidtoneGamma').value = '48';
+  $('imageMidtoneGammaValue').textContent = '0.48';
   $('fullRasterStripRows').value = '1';
   $('bleWriteMethod').value = 'without-response';
   $('bleChunkSize').value = '20';
@@ -1756,6 +1764,46 @@ async function testRandomCard(){
     button.disabled = false;
   }
 }
+function showPrintingPreview(containerId, card){
+  const preview = $(containerId);
+  preview.replaceChildren();
+  if (!card) return;
+  const figure = document.createElement('figure');
+  figure.className = 'printing-preview';
+  const image = document.createElement('img');
+  const imageUrl = card.card_image_url ||
+    (card.faces || []).find(cardFace => cardFace.card_image_url)?.card_image_url ||
+    (card.faces || []).find(cardFace => cardFace.image_url)?.image_url || '';
+  if (imageUrl){
+    image.src = imageUrl;
+    image.alt = `${card.name} printing preview`;
+    image.loading = 'lazy';
+    image.onerror = () => {
+      if (!image.isConnected) return;
+      const message = document.createElement('p');
+      message.className = 'printing-preview-unavailable';
+      message.textContent = 'Preview image could not be loaded.';
+      image.replaceWith(message);
+    };
+    figure.appendChild(image);
+  } else {
+    const message = document.createElement('p');
+    message.className = 'printing-preview-unavailable';
+    message.textContent = 'No preview image is available for this printing.';
+    figure.appendChild(message);
+  }
+  const caption = document.createElement('figcaption');
+  const setName = card.set_name
+    ? `${card.set_name}${card.set ? ` (${card.set.toUpperCase()})` : ''}`
+    : card.set.toUpperCase();
+  caption.textContent = [
+    card.name,
+    `${setName}${card.collector_number ? ` · ${card.collector_number}` : ''}`,
+    card.released_at ? `Released ${card.released_at}` : ''
+  ].filter(Boolean).join('\n');
+  figure.appendChild(caption);
+  preview.appendChild(figure);
+}
 async function searchPrintCards(){
   const name = $('printCardName').value.trim();
   const button = $('searchPrintCards');
@@ -1763,6 +1811,7 @@ async function searchPrintCards(){
   printCardResults = [];
   results.replaceChildren();
   results.disabled = true;
+  showPrintingPreview('printCardPreview', null);
   $('printSelectedCard').disabled = true;
   if (!name){
     $('directPrintStatus').textContent = 'Enter a card name to find paper printings.';
@@ -1779,6 +1828,10 @@ async function searchPrintCards(){
       option.textContent = `${card.set.toUpperCase()} ${card.collector_number} — ${shortSetName}`;
       option.title = `${card.name} — ${card.set_name} (${card.set.toUpperCase()} ${card.collector_number})`;
       results.appendChild(option);
+    }
+    if (printCardResults.length){
+      results.value = '0';
+      showPrintingPreview('printCardPreview', printCardResults[0]);
     }
     results.disabled = !printCardResults.length;
     $('printSelectedCard').disabled = !printCardResults.length;
@@ -3649,6 +3702,7 @@ function openTokenDialog(){
   $('manipulateDialog').close();
   $('tokenSearch').value = '';
   $('tokenResults').replaceChildren();
+  showPrintingPreview('tokenPreview', null);
   $('tokenStatus').textContent = 'Search for a token by name.';
   $('printSelectedToken').disabled = true;
   tokenSearchResults = [];
@@ -3662,6 +3716,7 @@ async function searchTokens(){
   button.disabled = true;
   $('printSelectedToken').disabled = true;
   results.replaceChildren();
+  showPrintingPreview('tokenPreview', null);
   tokenSearchResults = [];
   $('tokenStatus').textContent = 'Searching Scryfall...';
   try {
@@ -3686,6 +3741,10 @@ async function searchTokens(){
       option.textContent = `${shortName} (${result.card.set.toUpperCase()} ${result.card.collector_number})`;
       option.title = result.label;
       results.appendChild(option);
+    }
+    if (tokenSearchResults.length){
+      results.value = '0';
+      showPrintingPreview('tokenPreview', tokenSearchResults[0].card);
     }
     $('printSelectedToken').disabled = !tokenSearchResults.length;
     $('tokenStatus').textContent = tokenSearchResults.length
@@ -3838,7 +3897,9 @@ $('printCardName').onkeydown = event => {
   if (event.key === 'Enter'){ event.preventDefault(); searchPrintCards(); }
 };
 $('printCardResults').onchange = () => {
-  $('printSelectedCard').disabled = !printCardResults[Number($('printCardResults').value)];
+  const card = printCardResults[Number($('printCardResults').value)];
+  $('printSelectedCard').disabled = !card;
+  showPrintingPreview('printCardPreview', card);
 };
 $('printSelectedCard').onclick = printSelectedCard;
 $('openStandaloneToken').onclick = openTokenDialog;
@@ -3943,11 +4004,14 @@ $('tokenSearch').onkeydown = event => {
 $('tokenSearch').oninput = () => {
   tokenSearchResults = [];
   $('tokenResults').replaceChildren();
+  showPrintingPreview('tokenPreview', null);
   $('printSelectedToken').disabled = true;
   $('tokenStatus').textContent = 'Search for a token by name.';
 };
 $('tokenResults').onchange = () => {
-  $('printSelectedToken').disabled = !tokenSearchResults.length;
+  const result = tokenSearchResults[Number($('tokenResults').value)];
+  $('printSelectedToken').disabled = !result;
+  showPrintingPreview('tokenPreview', result && result.card);
 };
 $('tutorFind').onclick = findTutorCard;
 $('tutorPrint').onclick = tutorPrint;
